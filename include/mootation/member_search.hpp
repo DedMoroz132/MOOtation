@@ -23,12 +23,18 @@
 //   ls_share  the share of the population improved each time: k =
 //             ceil(ls_share x pop_size) members (0 < ls_share <= 1);
 //   ls_pick   which members (MLS-4): spread (the default), random, objective,
-//             feasible.
+//             feasible, weighted (task 34.3);
+//   ls_accept which points are taken (MLS-6): dominates (the default) or
+//             nondominated (task 34.3).
 //
-// The hook: (x, f, g) -> {x', f', g', cost}. It is handed a member's
-// variables, objectives and constraint values (g empty without constraints)
-// and gives back the point it found, that point's values, and what it spent,
-// in evaluations of the problem (declared: the layer does not evaluate x').
+// The hook: (x, f, g) -> {x', f', g', cost}, or (x, f, g, w) -> the same
+// (LocalSearchWeighted, task 34.3). It is handed a member's variables,
+// objectives and constraint values (g empty without constraints) — and, the
+// second form, the weight vector the member was picked by (MLS-4, weighted;
+// empty with the other picks), the direction of the search in Ishibuchi et
+// al.'s memetic algorithms — and gives back the point it found, that point's
+// values, and what it spent, in evaluations of the problem (declared: the
+// layer does not evaluate x'). A hook of the first form is called as before.
 //
 // READINGS:
 //   MLS-1. Off by default. local_search = off: the hook is never called and
@@ -61,20 +67,42 @@
 //       random    k members drawn without replacement, uniformly;
 //       objective the c-th of a time's picks the best of the rest on
 //                 objective (t + c) mod M, t the number of the time;
-//       feasible  the smallest violation first.
-//     Ties go to the lower slot. random draws from the layer's own generator
-//     (seeded with the run's seed), so the core's draws are the same as with
-//     local_search = off until the first member is replaced.
+//       feasible  the smallest violation first;
+//       weighted  Ishibuchi, Yoshida and Murata's selection of initial
+//                 solutions for local search (IEEE TEVC 7(2), 2003, §II-B,
+//                 Step 5a-b, p. 208): for each of the k picks a weight vector
+//                 w_i = r_i / (r_1 + ... + r_M), r_i uniform in [0, 1)
+//                 (Ishibuchi and Murata, IEEE TSMC-C 28(3), 1998, Eq. 7;
+//                 all r_i 0: equal weights), then a tournament of 5 members
+//                 drawn with replacement (the size of §II-D), the best by the
+//                 smaller violation and, at the same violation, by the scalar
+//                 fitness w_1 f_1 + ... + w_M f_M (IYM03 Eq. 3, the objectives
+//                 as they are; the violation first is ours, the paper has no
+//                 constraints), the first drawn of equals. A member may be
+//                 picked more than once in a time (with replacement): a second
+//                 search starts from what the first left it. w goes to a hook
+//                 of the weighted form (IYM03 Step 5c: the local search uses
+//                 the current weights).
+//     Ties go to the lower slot. random and weighted draw from the layer's
+//     own generator (seeded with the run's seed): weighted the M numbers of
+//     w, then the 5 members, pick after pick; so the core's draws are the
+//     same as with local_search = off until the first member is replaced.
 //   MLS-5. What the hook gives back is checked: x' of n finite values in the
 //     box, f' of M finite values, g' of n_cons finite values (empty without
 //     constraints), a cost finite and >= 0; otherwise, and on an exception of
 //     the hook, the run ends with std::runtime_error naming the member (as
 //     scalar.hpp's ULS-4).
-//   MLS-6. The improvement is taken when the point is better than the member:
-//     a smaller violation (the sum of the positive constraint values), or the
-//     same violation and f' <= f in every objective, < in one (a Pareto
-//     improvement). A point that is not is left: the member stays as it was;
-//     the call and its cost count either way.
+//   MLS-6. ls_accept = dominates (the default): the point is taken when it
+//     is better than the member: a smaller violation (the sum of the positive
+//     constraint values), or the same violation and f' <= f in every
+//     objective, < in one (a Pareto improvement). ls_accept = nondominated
+//     (task 34.3; Ishibuchi, Yoshida and Murata 2003, §II-F, p. 212-213, the
+//     rule "accept neighbors that are not dominated by the current
+//     solution"): taken unless the member dominates it in the same sense — a
+//     trade between the objectives is taken too; a point the same as the
+//     member (x', f', g' bit for bit) is not taken. A point that is not taken
+//     is left: the member stays as it was; the call and its cost count either
+//     way.
 //   MLS-7. Taken, the member's slot is written whole (data_vault.hpp,
 //     WRITING BACK: put_point brings it to the vault's present): with
 //     lamarck x', f', g'; with baldwin x, f', g'. Every slot of the vault's
@@ -141,14 +169,19 @@ struct LocalStep {
 // The user's local search: a member's x, f, g in, the point it found out.
 using LocalSearch = std::function<LocalStep(const std::vector<double>& x, const std::vector<double>& f,
                                             const std::vector<double>& g)>;
+// The same, handed the weight vector the member was picked by as well (MLS-4,
+// weighted; empty with the other picks).
+using LocalSearchWeighted = std::function<LocalStep(const std::vector<double>& x, const std::vector<double>& f,
+                                                    const std::vector<double>& g, const std::vector<double>& w)>;
 
 namespace member_search {
 
 inline bool known_mode(const std::string& m) { return m == "off" || m == "lamarck" || m == "baldwin"; }
 inline bool known_pick(const std::string& p)
 {
-    return p == "spread" || p == "random" || p == "objective" || p == "feasible";
+    return p == "spread" || p == "random" || p == "objective" || p == "feasible" || p == "weighted";
 }
+inline bool known_accept(const std::string& a) { return a == "dominates" || a == "nondominated"; }
 
 // The cores that cannot take a member written between their steps (MLS-9),
 // with the reason; nullptr for the others.
@@ -191,19 +224,29 @@ inline bool dominates(const std::vector<double>& fa, double cva, const std::vect
     return strict;
 }
 
-// MLS-6: the new point is better than the member
-inline bool improves(const std::vector<double>& f_new, double cv_new, const std::vector<double>& f_old,
-                     double cv_old)
-{
-    return dominates(f_new, cv_new, f_old, cv_old);
-}
-
 inline double violation(const std::vector<double>& g)
 {
     double s = 0.0;
     for (double v : g)
         if (v > 0.0) s += v;
     return s;
+}
+
+// MLS-6, ls_accept = dominates: the new point is better than the member
+inline bool improves(const std::vector<double>& f_new, double cv_new, const std::vector<double>& f_old,
+                     double cv_old)
+{
+    return dominates(f_new, cv_new, f_old, cv_old);
+}
+
+// MLS-6, ls_accept = nondominated: the member does not dominate the new point,
+// which is not the member itself
+inline bool not_worse(const std::vector<double>& x_new, const std::vector<double>& f_new,
+                      const std::vector<double>& g_new, const std::vector<double>& x_old,
+                      const std::vector<double>& f_old, const std::vector<double>& g_old)
+{
+    if (x_new == x_old && f_new == f_old && g_new == g_old) return false;
+    return !dominates(f_old, violation(g_old), f_new, violation(g_new));
 }
 
 // spread (MLS-4): fronts by constraint domination, each by crowding distance
@@ -295,6 +338,40 @@ inline std::string number(double v)
         if (std::strtod(buf, nullptr) == v) break;
     }
     return buf;
+}
+
+// weighted (MLS-4): the k picks, each a member (an index into P) and the
+// weight vector it was picked by
+inline std::vector<std::pair<std::size_t, std::vector<double>>> pick_weighted(const std::vector<Member>& P,
+                                                                               std::size_t k, std::mt19937& rng)
+{
+    std::vector<std::pair<std::size_t, std::vector<double>>> out;
+    const std::size_t n = P.size();
+    if (n == 0) return out;
+    const std::size_t m = P.front().f->size();
+    for (std::size_t c = 0; c < k; ++c) {
+        std::vector<double> w(m);
+        double sum = 0.0;
+        for (std::size_t j = 0; j < m; ++j) {                          // IM98 Eq. 7
+            w[j] = rnd::uniform01(rng);
+            sum += w[j];
+        }
+        for (std::size_t j = 0; j < m; ++j) w[j] = sum > 0.0 ? w[j] / sum : 1.0 / static_cast<double>(m);
+        std::size_t best = n;
+        double best_cv = 0.0, best_s = 0.0;
+        for (int t = 0; t < 5; ++t) {                                  // IYM03 Step 5b, size 5
+            const std::size_t i = static_cast<std::size_t>(rnd::below(rng, n));
+            double s = 0.0;                                            // IYM03 Eq. 3
+            for (std::size_t j = 0; j < m; ++j) s += w[j] * (*P[i].f)[j];
+            if (best == n || P[i].cv < best_cv || (P[i].cv == best_cv && s < best_s)) {
+                best = i;
+                best_cv = P[i].cv;
+                best_s = s;
+            }
+        }
+        out.emplace_back(best, std::move(w));
+    }
+    return out;
 }
 
 // The bytes of a point's variables and values, the key of MLS-8.

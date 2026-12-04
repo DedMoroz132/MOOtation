@@ -24,7 +24,8 @@
 //   # local_search = off       # off | lamarck | baldwin: the hook of run() or
 //   # ls_every = 1             #   Session, on ceil(ls_share x pop_size) members
 //   # ls_share = 0.1           #   after every ls_every-th step, picked by
-//   # ls_pick  = spread        #   ls_pick: spread | random | objective | feasible
+//   # ls_pick  = spread        #   ls_pick: spread | random | objective | feasible | weighted
+//   # ls_accept = dominates    #   the point taken: dominates | nondominated
 //   seed        = 42
 //
 //   # ---- the problem ----------------------------------------------------
@@ -608,13 +609,16 @@ struct Settings {
     // improved point replaces the member) | "baldwin" (the member keeps its
     // variables and takes the improved point's values). On, the hook is
     // called on ceil(ls_share x pop_size) members picked by ls_pick (spread |
-    // random | objective | feasible) after every ls_every-th step; its
+    // random | objective | feasible | weighted) after every ls_every-th step,
+    // the point taken by ls_accept (dominates: a Pareto improvement |
+    // nondominated: one the member does not dominate; task 34.3); its
     // declared costs count in max_evaluations, and Result::settings says
     // ls_calls, ls_accepted, ls_cost and used.
     std::string local_search = "off";
     int         ls_every = 1;
     double      ls_share = 0.1;
     std::string ls_pick  = "spread";
+    std::string ls_accept = "dominates";
 
     // ── the problem ──────────────────────────────────────────────────────
     std::vector<double> lower;          // one entry per variable
@@ -663,8 +667,11 @@ struct Settings {
         if (ls_every < 1)             bad("ls_every must be >= 1, got " + std::to_string(ls_every));
         if (!(ls_share > 0.0 && ls_share <= 1.0))
             bad("ls_share must be in (0, 1], got " + std::to_string(ls_share));
-        if (ls_pick != "spread" && ls_pick != "random" && ls_pick != "objective" && ls_pick != "feasible")
-            bad("ls_pick must be spread, random, objective or feasible, got '" + ls_pick + "'");
+        if (ls_pick != "spread" && ls_pick != "random" && ls_pick != "objective" && ls_pick != "feasible" &&
+                ls_pick != "weighted")
+            bad("ls_pick must be spread, random, objective, feasible or weighted, got '" + ls_pick + "'");
+        if (ls_accept != "dominates" && ls_accept != "nondominated")
+            bad("ls_accept must be dominates or nondominated, got '" + ls_accept + "'");
         if (lower.empty())            bad("lower/upper are empty — no decision variables");
         if (lower.size() != upper.size())
             bad("lower.size()=" + std::to_string(lower.size()) +
@@ -827,6 +834,7 @@ inline Settings Settings::from_string(const std::string& text, const std::string
         else if (key == "ls_every")    s.ls_every  = detail::parse_int(val, w);
         else if (key == "ls_share")    s.ls_share  = detail::parse_num(val, w);
         else if (key == "ls_pick")     s.ls_pick   = val;           // validate() checks it
+        else if (key == "ls_accept")   s.ls_accept = val;           // validate() checks it
         else if (key == "n_objs")      s.n_objs    = detail::parse_int(val, w);
         else if (key == "n_cons")      s.n_cons    = detail::parse_int(val, w);
         else if (key == "n_vars")      n_vars_decl = detail::parse_int(val, w);
@@ -853,7 +861,7 @@ inline Settings Settings::from_string(const std::string& text, const std::string
                 throw std::invalid_argument(
                     where + ": unknown key '" + key + "'. Known keys: algorithm, "
                     "pop_size, pop_size_mode, max_gen, max_evaluations, seed, local_search, ls_every, ls_share, "
-                    "ls_pick, n_vars, n_objs, n_cons, lower, upper, "
+                    "ls_pick, ls_accept, n_vars, n_objs, n_cons, lower, upper, "
                     "constraints, seed_population, on_size_mismatch, and the knobs "
                     "listed in knob_names()");
             s.params[key] = detail::parse_num(val, w);
@@ -927,6 +935,7 @@ inline std::string Settings::to_string() const {
         o << "ls_share = " << v.str() << "\n";
     }
     if (ls_pick != "spread")   o << "ls_pick = " << ls_pick << "\n";
+    if (ls_accept != "dominates") o << "ls_accept = " << ls_accept << "\n";
     o << "n_objs      = " << n_objs    << "\n";
     o << "n_cons      = " << n_cons    << "\n";
     o << "constraints = " << detail::constraints_name(constraints) << "\n";

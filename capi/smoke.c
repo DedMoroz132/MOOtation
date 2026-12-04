@@ -178,7 +178,7 @@ int main(void) {
                  "lower = 0\nupper = 1\nlocal_search = lamarck\nls_share = 0.25\n");
     if (!s) return fail("moo_open with local_search = lamarck", NULL);
     {
-        double lx[N_VARS], lf[N_OBJS], *bx = NULL, *bf = NULL;
+        double lx[N_VARS], lf[N_OBJS], lw[N_OBJS], *bx = NULL, *bf = NULL;
         int requests = 0, j, front = 0;
         const char* calls;
         n = moo_ask_count(s);
@@ -190,6 +190,7 @@ int main(void) {
             if (moo_ask(s, bx, n * N_VARS) != n) return fail("moo_ask (local search run)", s);
             if (moo_ask_is_local(s) == 1) {
                 if (moo_ask_local(s, lf, N_OBJS, NULL, 0) != 1) return fail("moo_ask_local", s);
+                if (moo_ask_local_weights(s, lw, N_OBJS) != 0) return fail("moo_ask_local_weights: none with spread", s);
                 for (j = 0; j < N_VARS; ++j) lx[j] = j == 0 ? bx[0] : 0.0;
                 simulate(lx, lf);
                 ++requests;
@@ -219,6 +220,43 @@ int main(void) {
         if (front < 1) return fail("local search run: no member at the front", s);
         if (moo_result_setting(s, "no_such_entry") != NULL) return fail("moo_result_setting of no entry", s);
         printf("c api local search: %d requests, %d of %d solutions at the front\n", requests, front, count);
+    }
+    moo_close(s);
+
+    /* ls_pick = weighted (task 34.3): every request carries the weight vector
+     * the member was picked by, N_OBJS values >= 0 summing to 1 */
+    s = moo_open("algorithm = nsga2\npop_size = 20\nmax_gen = 3\nseed = 7\nn_vars = 10\nn_objs = 2\n"
+                 "lower = 0\nupper = 1\nlocal_search = lamarck\nls_share = 0.25\nls_pick = weighted\n"
+                 "ls_accept = nondominated\n");
+    if (!s) return fail("moo_open with ls_pick = weighted", NULL);
+    {
+        double lx[N_VARS], lf[N_OBJS], lw[N_OBJS], *bx = NULL, *bf = NULL;
+        int requests = 0, j;
+        n = moo_ask_count(s);
+        while (n > 0) {
+            double* nx = (double*)realloc(bx, (size_t)n * N_VARS * sizeof(double));
+            double* nf = (double*)realloc(bf, (size_t)n * N_OBJS * sizeof(double));
+            if (!nx || !nf) return fail("out of memory", s);
+            bx = nx; bf = nf;
+            if (moo_ask(s, bx, n * N_VARS) != n) return fail("moo_ask (weighted run)", s);
+            if (moo_ask_is_local(s) == 1) {
+                if (moo_ask_local(s, lf, N_OBJS, NULL, 0) != 1) return fail("moo_ask_local (weighted)", s);
+                if (moo_ask_local_weights(s, lw, N_OBJS) != N_OBJS) return fail("moo_ask_local_weights", s);
+                if (lw[0] < 0.0 || lw[1] < 0.0 || fabs(lw[0] + lw[1] - 1.0) > 1e-12)
+                    return fail("the weights are not >= 0 with sum 1", s);
+                for (j = 0; j < N_VARS; ++j) lx[j] = j == 0 ? bx[0] : 0.0;
+                simulate(lx, lf);
+                ++requests;
+                n = moo_tell_local(s, lx, N_VARS, lf, N_OBJS, NULL, 0, 1.0);
+            } else {
+                for (i = 0; i < n; ++i) simulate(&bx[i * N_VARS], &bf[i * N_OBJS]);
+                n = moo_tell(s, bf, n * N_OBJS, NULL, 0);
+            }
+            if (n < 0) return fail("the weighted run", s);
+        }
+        free(bx); free(bf);
+        if (requests != 15) return fail("weighted run: expected 15 requests (3 steps x 5)", s);
+        printf("c api weighted local search: %d requests\n", requests);
     }
     moo_close(s);
 

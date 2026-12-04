@@ -876,13 +876,17 @@ struct RunConfig {
     //     the run it was, bit for bit; "lamarck" the improved point replaces
     //     the member; "baldwin" the member keeps x and takes the values;
     //   after every ls_every-th step, ceil(ls_share x pop_size) members
-    //   picked by ls_pick (spread, random, objective, feasible), each handed
-    //   to ls_hook; its declared costs are spent from max_evaluations.
+    //   picked by ls_pick (spread, random, objective, feasible, weighted),
+    //   each handed to ls_hook (or to ls_hook_w with the weight vector it was
+    //   picked by, task 34.3), the point taken by ls_accept (dominates,
+    //   nondominated); its declared costs are spent from max_evaluations.
     std::string            local_search = "off";
     int                    ls_every = 1;
     double                 ls_share = 0.1;
     std::string            ls_pick = "spread";
+    std::string            ls_accept = "dominates";
     mootation::LocalSearch ls_hook;
+    mootation::LocalSearchWeighted ls_hook_w;
     std::string sym = "off";
     std::vector<mootation::scalar::symmetry::Blocks> sym_blocks;
     std::function<void(std::vector<double>&)> sym_canon;
@@ -1128,14 +1132,17 @@ RunResult run_core(const RunConfig& cfg)
     const bool ls_on = cfg.local_search != "off";
     if (ls_on) {
         const RunProblem& rp = *st().problem;
-        if (!cfg.ls_hook)
+        if (!cfg.ls_hook && !cfg.ls_hook_w)
             throw std::invalid_argument("local_search = " + cfg.local_search + " needs the local search "
-                                        "hook (ls_hook)");
+                                        "hook (ls_hook or ls_hook_w)");
         if (cfg.ls_every < 1) throw std::invalid_argument("ls_every: at least 1");
         if (!(cfg.ls_share > 0.0 && cfg.ls_share <= 1.0))
             throw std::invalid_argument("ls_share: in (0, 1]");
         if (!member_search::known_pick(cfg.ls_pick))
-            throw std::invalid_argument("ls_pick = '" + cfg.ls_pick + "': spread, random, objective or feasible");
+            throw std::invalid_argument("ls_pick = '" + cfg.ls_pick + "': spread, random, objective, feasible "
+                                        "or weighted");
+        if (!member_search::known_accept(cfg.ls_accept))
+            throw std::invalid_argument("ls_accept = '" + cfg.ls_accept + "': dominates or nondominated");
         if (rp.n_bin > 0 || !cfg.var_kinds.empty())
             throw std::invalid_argument("local_search: no binary, integer or discrete variables (MLS-9)");
         if (cfg.aux != "none")
@@ -1440,9 +1447,18 @@ RunResult run_core(const RunConfig& cfg)
             for (std::size_t c = 0; c < pts.size(); ++c) P[c] = {slots[c], &pts[c].objectives, pts[c].cv_raw};
             const std::size_t k = static_cast<std::size_t>(
                 std::ceil(cfg.ls_share * static_cast<double>(v.pop_size())));
-            const auto picks = member_search::pick(P, k, cfg.ls_pick, ls_times++, ls_rng);
+            // the picks, each with the weight vector it was picked by (weighted only)
+            std::vector<std::pair<std::size_t, std::vector<double>>> picks;
+            if (cfg.ls_pick == "weighted") {
+                picks = member_search::pick_weighted(P, k, ls_rng);
+                ++ls_times;
+            } else {
+                for (std::size_t c : member_search::pick(P, k, cfg.ls_pick, ls_times++, ls_rng))
+                    picks.emplace_back(c, std::vector<double>());
+            }
             const std::size_t nv = rp.bounds.size();
-            for (std::size_t c : picks) {
+            for (const auto& pw : picks) {
+                const std::size_t c = pw.first;
                 if (by_evaluations && spent() >= cfg.max_evaluations) break;   // MLS-2
                 const VaultPoint& old = pts[c];
                 const std::string at = "local_search: member " + std::to_string(slots[c]) + " after step " +
@@ -1452,7 +1468,8 @@ RunResult run_core(const RunConfig& cfg)
                     const auto gil = hold_lock();
                     ++st().ls_calls;
                     try {
-                        out = cfg.ls_hook(old.variables, old.objectives, old.limits);
+                        out = cfg.ls_hook_w ? cfg.ls_hook_w(old.variables, old.objectives, old.limits, pw.second)
+                                            : cfg.ls_hook(old.variables, old.objectives, old.limits);
                     } catch (const std::exception& e) {                            // MLS-5
                         throw std::runtime_error(at + "the hook failed: " + e.what());
                     }
@@ -1476,8 +1493,10 @@ RunResult run_core(const RunConfig& cfg)
                 if (!(std::isfinite(out.cost) && out.cost >= 0.0))
                     throw std::runtime_error(at + "the declared cost is not a number >= 0 (MLS-5)");
                 st().ls_cost += out.cost;
-                if (!member_search::improves(out.f, member_search::violation(out.g), old.objectives, old.cv_raw))
-                    continue;                                                      // MLS-6
+                const bool take = cfg.ls_accept == "nondominated"                  // MLS-6
+                    ? member_search::not_worse(out.x, out.f, out.g, old.variables, old.objectives, old.limits)
+                    : member_search::improves(out.f, member_search::violation(out.g), old.objectives, old.cv_raw);
+                if (!take) continue;
                 ++st().ls_accepted;
                 VaultPoint p = old;                                                // MLS-7
                 if (cfg.local_search == "lamarck") {
@@ -1492,6 +1511,9 @@ RunResult run_core(const RunConfig& cfg)
                 v.put_point(slots[c], p);
                 if (cfg.local_search == "baldwin")                                 // MLS-8
                     baldwin_x[member_search::key_of(p.variables, p.objectives)] = out.x;
+                // a member picked again in this time (weighted) starts from what it holds now
+                pts[c] = v.point_of(slots[c]);
+                P[c].cv = pts[c].cv_raw;
             }
         };
         auto one_step = [&]() {

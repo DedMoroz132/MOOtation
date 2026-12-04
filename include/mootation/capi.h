@@ -157,6 +157,12 @@ MOO_API int         moo_pop_size_used(moo_session* s);
 MOO_API const char* moo_result_setting(moo_session* s, const char* name);
 
 /* ── The local search of members (task 34.1) ──────────────────────────────── */
+/* moo_ask_local_weights copies the weight vector the waiting member was picked
+ * by (`ls_pick = weighted`, task 34.3: Ishibuchi et al.'s direction of the
+ * search) into w and returns its length, 0 with the other picks; negative on
+ * error (no local search request waiting, w too short). */
+MOO_API int moo_ask_local_weights(moo_session* s, double* w, int w_len);
+
 /* With `local_search = lamarck | baldwin` in the settings text the run asks for
  * the local search of a member as it asks for evaluations: a batch of one
  * candidate for which moo_ask_is_local() is 1.

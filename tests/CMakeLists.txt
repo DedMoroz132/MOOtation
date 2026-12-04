@@ -126,6 +126,7 @@ set(MOOTATION_TESTS
     test_auto_mem
     test_pop_size_mode
     test_member_search
+    test_member_search_options
     test_windows_first)
 
 foreach(_t IN LISTS MOOTATION_TESTS)
@@ -235,6 +236,8 @@ mootation_test_timeout(test_pop_size_mode 900)
 # the local search of members (task 34.1): ZDT4 over a grid of budgets, and
 # every algorithm of the dispatch with lamarck and baldwin.
 mootation_test_timeout(test_member_search 900)
+# its options of task 34.3 (weighted, ls_accept): every algorithm of the dispatch again.
+mootation_test_timeout(test_member_search_options 900)
 
 # A compile-only check that the umbrella header is self-contained: it must pull
 # in everything it needs without the user having included anything first.

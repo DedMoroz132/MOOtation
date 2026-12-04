@@ -186,6 +186,7 @@ def minimize(
     ls_every: int = 1,
     ls_share: float = 0.1,
     ls_pick: str = "spread",
+    ls_accept: str = "dominates",
     constraints: Callable[[Sequence[float]], Sequence[float]] | None = None,
     n_cons: int = 0,
     eq_constraints: Callable[[Sequence[float]], Sequence[float]] | None = None,
@@ -251,7 +252,7 @@ def minimize(
                 result.pop_size_used). max_evaluations stays as given. A seed
                 population or a design (init) must have the size taken
                 (run_core.hpp, RunConfig::pop_size_mode).
-    local_search, ls_hook, ls_every, ls_share, ls_pick
+    local_search, ls_hook, ls_every, ls_share, ls_pick, ls_accept
                 the local search of the population's members between the
                 algorithm's steps (task 34.1; include/mootation/
                 member_search.hpp): "off" (the default, even with ls_hook) |
@@ -264,6 +265,12 @@ def minimize(
                 search spent, counted in max_evaluations. result.settings
                 names ls_calls, ls_accepted, ls_cost and used. Real variables
                 only, no equalities, not with wrap or the scalarizing methods.
+                ls_pick = "weighted" (task 34.3) picks by a tournament on a
+                random weighted sum (Ishibuchi et al. 2003); a hook of four
+                parameters, ls_hook(x, f, g, w), is handed that weight vector
+                (empty with the other picks). ls_accept: "dominates" (a Pareto
+                improvement, the default) or "nondominated" (any point the
+                member does not dominate).
     constraints takes one decision vector, returns `n_cons` values; each <= 0
                 means satisfied. Supplying it turns constraint handling on.
     eq_constraints, n_eq
@@ -936,13 +943,20 @@ def minimize(
     cfg.ls_every = int(ls_every)
     cfg.ls_share = float(ls_share)
     cfg.ls_pick = str(ls_pick)
+    cfg.ls_accept = str(ls_accept)
     if local_search != "off":
-        def _ls(x, f, g, _h=ls_hook):
-            x1, f1, g1, cost = _h(list(x), list(f), list(g))
+        import inspect
+        try:
+            with_w = len(inspect.signature(ls_hook).parameters) >= 4
+        except (TypeError, ValueError):
+            with_w = False
+
+        def _ls(x, f, g, w, _h=ls_hook, _w=with_w):
+            x1, f1, g1, cost = _h(list(x), list(f), list(g), list(w)) if _w else _h(list(x), list(f), list(g))
             out = _core.LocalStep()
             out.x, out.f, out.g, out.cost = list(x1), list(f1), list(g1 or []), float(cost)
             return out
-        cfg.ls_hook = _ls
+        cfg.ls_hook_w = _ls
     cfg.n_gen = int(n_gen)
     if max_evaluations:
         if int(max_evaluations) < 0:

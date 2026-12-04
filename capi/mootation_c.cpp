@@ -348,6 +348,18 @@ int moo_ask_local(moo_session* s, double* f, int f_len, double* g, int g_len) {
     });
 }
 
+int moo_ask_local_weights(moo_session* s, double* w, int w_len) {
+    return guarded(s, [&] {
+        if (s->have_result || !s->sess->asks_local())
+            throw std::logic_error("moo_ask_local_weights: no local search request is waiting");
+        const std::vector<double> wv = s->sess->local_weights();
+        if (!wv.empty() && (!w || w_len < static_cast<int>(wv.size())))
+            throw std::invalid_argument("moo_ask_local_weights: w needs " + std::to_string(wv.size()) + " doubles");
+        if (!wv.empty()) std::memcpy(w, wv.data(), wv.size() * sizeof(double));
+        return static_cast<int>(wv.size());
+    });
+}
+
 int moo_tell_local(moo_session* s, const double* x, int x_len, const double* f, int f_len,
                    const double* g, int g_len, double cost) {
     return guarded(s, [&] {

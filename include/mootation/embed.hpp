@@ -75,10 +75,14 @@
 //         });
 //
 // The declared cost counts in max_evaluations; Result::settings says
-// ls_calls, ls_accepted, ls_cost and used. A Session asks for the local
-// search as it asks for evaluations: when asks_local() is true the batch
-// ask() returned is one member, local_objectives() and local_limits() its
-// values, and tell_local() answers it.
+// ls_calls, ls_accepted, ls_cost and used. A hook that takes a fourth
+// argument, the weight vector the member was picked by (LocalSearchWeighted;
+// ls_pick = weighted, Ishibuchi et al.'s direction of the search; empty with
+// the other picks), goes to run_weighted (task 34.3; its own name, so that every
+// call of run is as it was, run(s, eval, nullptr) included). A Session asks for the
+// local search as it asks for evaluations: when asks_local() is true the batch
+// ask() returned is one member, local_objectives(), local_limits() and
+// local_weights() its values and weights, and tell_local() answers it.
 //
 // ── THREADING ───────────────────────────────────────────────────────────────
 // `run` is single-threaded: the callback is invoked on the calling thread.
@@ -216,6 +220,7 @@ inline runner::RunConfig config_of(const Settings& s, const io::Population* seed
     c.ls_every = s.ls_every;
     c.ls_share = s.ls_share;
     c.ls_pick = s.ls_pick;
+    c.ls_accept = s.ls_accept;
     c.constraint_mode = s.constraints;
     auto num = [&](const char* k) -> std::optional<double> {
         const auto it = s.params.find(k);
@@ -317,15 +322,17 @@ inline runner::RunProblem problem_of(const Settings& s, Evaluate eval)
     return p;
 }
 
-// One run: on_step(g) after setup (0) and after every step; ls the local
-// search of members (empty: none)
+// One run: on_step(g) after setup (0) and after every step; ls (or lsw, with
+// the weights) the local search of members (empty: none)
 inline Result run(const Settings& s, Evaluate eval, const io::Population* seed,
-                  const std::function<void(int)>& on_step, LocalSearch ls = nullptr)
+                  const std::function<void(int)>& on_step, LocalSearch ls = nullptr,
+                  LocalSearchWeighted lsw = nullptr)
 {
     runner::RunProblem problem = problem_of(s, std::move(eval));
     runner::RunConfig cfg = config_of(s, seed);
     cfg.on_step = on_step;
     cfg.ls_hook = std::move(ls);
+    cfg.ls_hook_w = std::move(lsw);
     runner::RunResult rr = runner::run(s.algorithm, problem, cfg);
     Result r;
     r.variables = std::move(rr.variables);
@@ -426,6 +433,32 @@ inline Result run(const Settings& s, Evaluate eval, io::Population seed, LocalSe
     io::fit_population(seed, s.pop_size, s.on_size_mismatch);
     embed_detail::validate_seed(seed, s, "passed to run()");
     return embed_detail::run(s, std::move(eval), &seed, nullptr, std::move(local_search));
+}
+
+// The same with a hook that takes the weight vector the member was picked by
+// (task 34.3; ls_pick = weighted gives one, the other picks an empty one). Its
+// own name, not an overload of run: run(s, eval, nullptr) and a hook of either
+// form would otherwise be ambiguous.
+inline Result run_weighted(const Settings& s, Evaluate eval, LocalSearchWeighted local_search) {
+    s.validate();
+    validate_algorithm(s.algorithm);
+    if (!eval)
+        throw std::invalid_argument("mootation::run: evaluator is empty");
+    std::optional<io::Population> seed;
+    if (!s.seed_population.empty()) seed = embed_detail::load_seed(s);
+    return embed_detail::run(s, std::move(eval), seed ? &*seed : nullptr, nullptr, nullptr,
+                             std::move(local_search));
+}
+
+inline Result run_weighted(const Settings& s, Evaluate eval, io::Population seed,
+                           LocalSearchWeighted local_search) {
+    s.validate();
+    validate_algorithm(s.algorithm);
+    if (!eval)
+        throw std::invalid_argument("mootation::run: evaluator is empty");
+    io::fit_population(seed, s.pop_size, s.on_size_mismatch);
+    embed_detail::validate_seed(seed, s, "passed to run()");
+    return embed_detail::run(s, std::move(eval), &seed, nullptr, nullptr, std::move(local_search));
 }
 
 // A Result is what a finished run hands back; this turns it into something the
@@ -558,8 +591,11 @@ public:
         rethrow_if_failed();
         return have_batch_ && local_;
     }
-    std::vector<double> local_objectives() { return local_values(true); }
-    std::vector<double> local_limits() { return local_values(false); }
+    std::vector<double> local_objectives() { return local_values(0); }
+    std::vector<double> local_limits() { return local_values(1); }
+    // the weight vector the member was picked by (ls_pick = weighted; empty
+    // with the other picks)
+    std::vector<double> local_weights() { return local_values(2); }
 
     // Posts the point the local search found for the member ask() returned
     // (x', its objectives f', its constraint values g', the evaluations the
@@ -637,11 +673,12 @@ private:
                         generation_ = g;
                     },
                     // the local search of members goes to the caller as a request
+                    nullptr,
                     settings_.local_search == "off"
-                        ? LocalSearch()
-                        : LocalSearch([this](const std::vector<double>& x, const std::vector<double>& f,
-                                             const std::vector<double>& g) {
-                              return this->handoff_local(x, f, g);
+                        ? LocalSearchWeighted()
+                        : LocalSearchWeighted([this](const std::vector<double>& x, const std::vector<double>& f,
+                                                     const std::vector<double>& g, const std::vector<double>& w) {
+                              return this->handoff_local(x, f, g, w);
                           }));
                 std::lock_guard<std::mutex> lk(m_);
                 result_ = std::move(r);
@@ -683,11 +720,12 @@ private:
     // The local search of a member, on the worker thread: the member posted
     // as a batch of one, the caller's tell_local() its answer.
     LocalStep handoff_local(const std::vector<double>& x, const std::vector<double>& f,
-                            const std::vector<double>& g) {
+                            const std::vector<double>& g, const std::vector<double>& w) {
         std::unique_lock<std::mutex> lk(m_);
         pending_.assign(1, x);
         local_f_     = f;
         local_g_     = g;
+        local_w_     = w;
         local_       = true;
         have_batch_  = true;
         have_answer_ = false;
@@ -702,14 +740,14 @@ private:
         return std::move(answer_local_);
     }
 
-    std::vector<double> local_values(bool objectives) {
+    std::vector<double> local_values(int which) {
         std::unique_lock<std::mutex> lk(m_);
         cv_main_.wait(lk, [this] { return have_batch_ || finished_; });
         rethrow_if_failed();
         if (!have_batch_ || !local_)
             throw std::logic_error("mootation::Session: no local search request is waiting "
                                    "(asks_local() is false)");
-        return objectives ? local_f_ : local_g_;
+        return which == 0 ? local_f_ : which == 1 ? local_g_ : local_w_;
     }
 
     void rethrow_if_failed() {
@@ -744,7 +782,7 @@ private:
     std::vector<std::vector<double>> pending_, answer_F_, answer_G_;
     // a local search request (asks_local): the member's values, the answer
     bool                local_ = false;
-    std::vector<double> local_f_, local_g_;
+    std::vector<double> local_f_, local_g_, local_w_;
     LocalStep           answer_local_;
     bool               have_batch_  = false;
     bool               have_answer_ = false;

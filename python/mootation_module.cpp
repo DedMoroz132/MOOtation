@@ -214,6 +214,11 @@ PYBIND11_MODULE(_core, m)
         .def_readwrite("ls_every",        &RunConfig::ls_every)
         .def_readwrite("ls_share",        &RunConfig::ls_share)
         .def_readwrite("ls_pick",         &RunConfig::ls_pick)
+        .def_readwrite("ls_accept",       &RunConfig::ls_accept,
+                       "dominates (the default) | nondominated: the point taken (MLS-6)")
+        .def_readwrite("ls_hook_w",       &RunConfig::ls_hook_w,
+                       "(x, f, g, w) -> LocalStep: ls_hook with the weight vector the member was "
+                       "picked by (ls_pick = weighted; empty with the other picks)")
         .def_readwrite("ls_hook",         &RunConfig::ls_hook,
                        "(x, f, g) -> LocalStep, called on members when local_search is on")
         .def_readwrite("seed",            &RunConfig::seed)

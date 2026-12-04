@@ -10,6 +10,9 @@ always listed under **Changed** or **Removed**.
 
 ## [Unreleased]
 
+### Added (task 34.3)
+- The local search of members (`member_search.hpp`, off by default): `ls_pick = weighted`, Ishibuchi, Yoshida and Murata's selection of initial solutions (a random weight vector, a tournament with replacement on the weighted sum), its weights handed to a hook that takes them (`LocalSearchWeighted`, `run_weighted`, `Session::local_weights`, `moo_ask_local_weights`, a four-argument hook in `minimize`); `ls_accept = dominates | nondominated`, the second taking any point the member does not dominate. With the defaults every run is as before.
+
 ### Removed (tests)
 - The test suite keeps what checks a paper, the reference implementation, a default run bit for bit, the public API or a past bug, and drops what only compared algorithms or repeated another test. `test_convergence` is gone: a new algorithm is held by its line in `tests/golden_fingerprints.txt` and by the checks against its paper (`CONTRIBUTING.md`). Gone too: the `--full` modes of `test_hvc` and `test_dss` and their nightly registrations, the ctest `python.mootation_run_check` (CI's python-run job runs the same `--check`), the feasibility comparison of `test_constraints` with its exemption list, `--well` and the spending comparison of `test_member_search`, the comparisons with other runs in `test_ga`, `test_so_mixed`, `test_catcma` and `test_sep_cmaes` (with them CatCMA's `update = printed` and sep-CMA-ES on the rotated ellipsoid, whose checksums are written anew), the random sets of `test_survival` that `test_dss` covers, and the tests of `python/test_run_layer.py`, whole or in part, that repeated C++ tests or compared algorithms. The nightly job runs `test_run_layer.py` and `test_tui.py` without the extension once, in the python-run job. No change to the library.
 
