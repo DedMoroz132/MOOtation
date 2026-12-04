@@ -68,6 +68,12 @@ change in detail, newest first.
   first entry labels the long tests `nightly`, were listed under Unreleased
   at the v0.1.0 tag: those changes are already in 0.1.0's code.
 
+### Fixed (release 0.2.0)
+- `mootation.selftest()` reported `moead_de` as different on every build: its
+  list (`selftest_golden.txt`) still held the runs of `bound_repair = random`,
+  the default before 2026-11-14 (MDE-6). The two lines are written anew with
+  the default that clips; no run changes.
+
 ### Added (task 34.3)
 - The local search of members (`member_search.hpp`, off by default): `ls_pick = weighted`, Ishibuchi, Yoshida and Murata's selection of initial solutions (a random weight vector, a tournament with replacement on the weighted sum), its weights handed to a hook that takes them (`LocalSearchWeighted`, `run_weighted`, `Session::local_weights`, `moo_ask_local_weights`, a four-argument hook in `minimize`); `ls_accept = dominates | nondominated`, the second taking any point the member does not dominate. With the defaults every run is as before.
 
