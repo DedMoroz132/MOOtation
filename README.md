@@ -51,8 +51,9 @@ plus *mutation*, the operator all of these algorithms are built on.
   algorithm is written as its paper states it; the coupling between steps is
   usually the paper's contribution.
 - Not a reproduction of the papers' experimental tables. Fidelity was checked
-  against the text; the tests are convergence smoke tests on DTLZ2, not
-  benchmark replications.
+  against the text; the tests check agreement with the paper and the reference
+  implementation, default runs bit for bit, the public API and past bugs, not
+  benchmark results.
 - Real-valued and binary genomes only (46 algorithms take binary or mixed
   genomes, 16 refuse them). No native integer, categorical or permutation
   types and no ordinal operators; permutations go through random keys.
@@ -349,7 +350,7 @@ examples/            seven C++ programs, run.cfg with every settings key
 capi/                the C ABI implementation, a C99 smoke test, ctypes_demo.py, wrappers/
 python/mootation/    the binding, benchmarks/, run/ (TOML layer, campaign, metrics), tui/
 python/examples/     six scripts and five run descriptions
-tests/               CTest suite; the long convergence and constraint tests run nightly
+tests/               CTest suite; the long constraint test runs nightly
 tools/amalgamate.py  flattens everything into one header
 docs/                algorithms, embedding, running, writing-an-algorithm
 ```

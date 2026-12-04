@@ -64,9 +64,6 @@ change in detail, newest first.
   trajectories changed once for the reproducibility above, and the fixes
   below change some algorithms' runs); runs made with 0.1.0 are not
   reproduced by this release.
-- The entries at the end of this section, from the **Changed** block whose
-  first entry labels the long tests `nightly`, were listed under Unreleased
-  at the v0.1.0 tag: those changes are already in 0.1.0's code.
 
 ### Fixed (release 0.2.0)
 - `mootation.selftest()` reported `moead_de` as different on every build: its
@@ -4113,6 +4110,11 @@ change in detail, newest first.
   the file's header with the paper location and, where behaviour moved, the
   measured effect on DTLZ2 / ZDT1.
 
+
+## [0.1.0] — first public release
+
+These changes are in the code of the v0.1.0 tag; its CHANGELOG listed them under Unreleased.
+
 ### Changed
 
 - Long tests are labelled `nightly`. `test_convergence` and `test_constraints`
@@ -4333,9 +4335,6 @@ change in detail, newest first.
   and every line keeps a member, this violated the invariant the header states
   and inflated the per-generation evaluation count. The default path now takes
   the largest attainable lattice <= pop_size (91 and 120 in those two cases).
-
-
-## [0.1.0] — first public release
 
 ### Added
 
