@@ -114,7 +114,9 @@
 //     run's answer (and current_variables() of an observer) gives, for a
 //     member holding x with the values f' given to it, x' — the pair (x', f')
 //     is the problem's, (x, f') is not. A member the core evaluated again (f
-//     of x) answers as it is.
+//     of x) answers as it is. The hook is handed such a member the same way:
+//     x' with f', g' (task 34.3; before, x with f', g', values that are not
+//     x's), so a second search goes on from where the first left it.
 //   MLS-9. Refused with local_search on: binary, integer or discrete
 //     variables (x' would have to be rounded, and its f' with it), the
 //     population-dependent objectives (aux: their k values come from the

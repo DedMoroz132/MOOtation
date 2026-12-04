@@ -1461,6 +1461,8 @@ RunResult run_core(const RunConfig& cfg)
                 const std::size_t c = pw.first;
                 if (by_evaluations && spent() >= cfg.max_evaluations) break;   // MLS-2
                 const VaultPoint& old = pts[c];
+                // MLS-8: the point the member's values are of (x' of an earlier baldwin search)
+                const std::vector<double> hx = answer_x(old.variables, old.objectives);
                 const std::string at = "local_search: member " + std::to_string(slots[c]) + " after step " +
                                        std::to_string(steps_done) + ": ";
                 LocalStep out;
@@ -1468,8 +1470,8 @@ RunResult run_core(const RunConfig& cfg)
                     const auto gil = hold_lock();
                     ++st().ls_calls;
                     try {
-                        out = cfg.ls_hook_w ? cfg.ls_hook_w(old.variables, old.objectives, old.limits, pw.second)
-                                            : cfg.ls_hook(old.variables, old.objectives, old.limits);
+                        out = cfg.ls_hook_w ? cfg.ls_hook_w(hx, old.objectives, old.limits, pw.second)
+                                            : cfg.ls_hook(hx, old.objectives, old.limits);
                     } catch (const std::exception& e) {                            // MLS-5
                         throw std::runtime_error(at + "the hook failed: " + e.what());
                     }
@@ -1494,7 +1496,7 @@ RunResult run_core(const RunConfig& cfg)
                     throw std::runtime_error(at + "the declared cost is not a number >= 0 (MLS-5)");
                 st().ls_cost += out.cost;
                 const bool take = cfg.ls_accept == "nondominated"                  // MLS-6
-                    ? member_search::not_worse(out.x, out.f, out.g, old.variables, old.objectives, old.limits)
+                    ? member_search::not_worse(out.x, out.f, out.g, hx, old.objectives, old.limits)
                     : member_search::improves(out.f, member_search::violation(out.g), old.objectives, old.cv_raw);
                 if (!take) continue;
                 ++st().ls_accepted;
