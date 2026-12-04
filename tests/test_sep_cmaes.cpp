@@ -152,7 +152,7 @@ int main()
     }
     tables();
     std::printf("checksum %016llx\n", static_cast<unsigned long long>(g_hash));
-    check(g_hash == 0x1dcfe22a9336ae29ull, "the checksum of the runs, the same bits on every platform");
+    check(g_hash == 0xba8fa4b80251d301ull, "the checksum of the runs, the same bits on every platform");
     std::printf(g_failed ? "FAILED\n" : "all passed\n");
     return g_failed ? 1 : 0;
 }

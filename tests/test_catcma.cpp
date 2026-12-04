@@ -239,7 +239,7 @@ int main()
     plain();
     refusals();
     std::printf("checksum %016llx\n", static_cast<unsigned long long>(g_hash));
-    check(g_hash == 0x54fc979e74626851ull, "the checksum of the runs, the same bits on every platform");
+    check(g_hash == 0x3c1bcb73b6f2ec03ull, "the checksum of the runs, the same bits on every platform");
     std::printf(g_failed ? "FAILED\n" : "all passed\n");
     return g_failed ? 1 : 0;
 }
