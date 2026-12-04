@@ -14,8 +14,7 @@
 //     draws every parent from it.
 //   * The cut: dss::order (the fast one) leaves the archive's members, in
 //     their order, bit for bit as a cut by dss::order_plain after every
-//     addition of long streams; and orders random sets (dominated points,
-//     duplicates, ties) as order_plain does, at every k.
+//     addition of long streams (random sets against order_plain: test_dss).
 // ============================================================================
 
 #include <algorithm>
@@ -365,26 +364,6 @@ void test_archive_cut()
         check(same && plain.cuts > 1000, what + ": the same members after every addition");
     }
 
-    // Sets an archive never holds: dominated points, exact duplicates, a
-    // constant objective, large values; every k.
-    bool same = true;
-    for (int trial = 0; trial < 400 && same; ++trial) {
-        const std::size_t m = 1 + rng() % 5, n = 1 + rng() % 120;
-        const unsigned kind = rng() % 4;
-        std::vector<Vec> F(n, Vec(m));
-        for (auto& f : F) {
-            for (auto& v : f) v = u(rng);
-            if (kind == 1)
-                for (auto& v : f) v = std::round(v * 4.0) / 4.0;
-            if (kind == 2 && u(rng) < 0.3) f[0] = 0.25;
-            if (kind == 3)
-                for (auto& v : f) v = 1e8 + std::round(v * 3.0);
-        }
-        if (n > 3) F[n - 1] = F[0];
-        for (std::size_t k : {std::size_t(0), std::size_t(1), n / 2, n - 1, n, n + 3})
-            same = same && dss::order(F, k) == dss::order_plain(F, k);
-    }
-    check(same, "400 sets of up to 120 points, 1 to 5 objectives: the same order at every k");
     std::vector<Vec> F = {{0.1, 0.9}, {0.5, 0.5}, {0.9, 0.1}, {0.3, std::nan("")}};
     check(dss::order(F, 4) == dss::order_plain(F, 4), "a value not finite: order_plain's order");
 }

@@ -6,7 +6,7 @@ its claim, beside that reading: that column names the comparison run (problems,
 competitors, objective counts) and what of it was not run and why; the paper's other
 experiments were not run. Every core's default run is held bit for bit by its fingerprint
 (`tests/golden_fingerprints.txt`, ctest `golden_fingerprints`), and every core runs in the C++ tests
-over all of them (`test_convergence`, `test_constraints`, `test_failures`, `test_reproducibility`,
+over all of them (`test_constraints`, `test_failures`, `test_reproducibility`,
 `test_scale_invariance`); the tests column counts the C++ tests named after it and the run-layer
 tests (`python/test_run_layer.py`) that name it.
 A test (`every_core_has_a_row_in_verification_md`) keeps the table complete.

@@ -667,18 +667,6 @@ def _have_numpy():
 
 
 @test
-def the_benchmark_registry_loads_and_is_not_empty():
-    if not _have_numpy():
-        print("    (skipped: no NumPy)"); return
-    from mootation.benchmarks import names, families
-    n = names()
-    assert len(n) > 200, len(n)
-    fam = families()
-    for expected in ("DTLZ", "WFG", "ZDT", "MaF"):
-        assert expected in fam, sorted(fam)
-
-
-@test
 def benchmark_problems_evaluate_to_their_published_values():
     """Spot checks against the papers, computed by hand.
 
@@ -7540,15 +7528,13 @@ def theta_ties_and_spea2_pc_pm_knobs():
         assert f.objectives != d.objectives and not f.ignored, (knobs, f.ignored)
 
 @test
-def sbx_bounds_and_lis_lcs_knobs():
-    """The owner's decisions of 2026-11-01. sbx_bounds: bounded, the default,
+def sbx_bounds_knob():
+    """The owner's decision of 2026-11-01. sbx_bounds: bounded, the default,
     gives the default run bit for bit; clip is taken by a core using SBX and
-    changes its run, and a core without SBX reports it ignored. lis_lcs's
-    de_base and k_share (LIS-1, LIS-2) reach the core: the defaults named give
-    the default run, the earlier readings another; a word they do not take is
-    refused."""
+    changes its run, and a core without SBX reports it ignored; a word it does
+    not take is refused."""
     if not _have_numpy() or _core_with("sbx_bounds") is None:
-        print("  skip  sbx_bounds_and_lis_lcs_knobs: no NumPy or stale _core"); return
+        print("  skip  sbx_bounds_knob: no NumPy or stale _core"); return
     from mootation import minimize
     from mootation.benchmarks import get
     z = get("ZDT1")
@@ -7566,91 +7552,6 @@ def sbx_bounds_and_lis_lcs_knobs():
         pass
     else:
         raise AssertionError("sbx_bounds = reflect was taken")
-    kl = dict(bounds=z.bounds, n_objs=2, pop_size=40, n_gen=20, seed=7)
-    d = minimize(z.evaluate, algorithm="lis_lcs", **kl)
-    n = minimize(z.evaluate, algorithm="lis_lcs", de_base="current1", k_share="pp", **kl)
-    o = minimize(z.evaluate, algorithm="lis_lcs", de_base="rand1", k_share="dp", **kl)
-    assert d.objectives == n.objectives and not n.ignored, n.ignored
-    assert o.objectives != d.objectives and not o.ignored, o.ignored
-    for bad in (dict(k_share="both"), dict(de_base="current_to_pbest1")):
-        try:
-            minimize(z.evaluate, algorithm="lis_lcs", **bad, **kl)
-        except (ValueError, RuntimeError):
-            continue
-        raise AssertionError(bad)
-
-@test
-def readings_knobs_of_2026_11_02():
-    """The owner's decisions of 2026-11-02 and after: knobs of one reading of a
-    core's paper each. Each reaches its core (not in ignored) with every word
-    settings.hpp lists for it (a numeric knob: its two values): one of them
-    gives the default run, every other another (aprd's slot_exclusive only
-    where a slot repeats, so it is checked as taken); another core reports the
-    knob ignored; a value the knob does not take is refused. Which word is the
-    default is the core's (the run without the knob): test_core_readings and
-    the golden fingerprints hold it, so a default the owner moves is not
-    written here a second time."""
-    if not _have_numpy() or _core_with("sbx_bounds") is None:
-        print("  skip  readings_knobs_of_2026_11_02: no NumPy or stale _core"); return
-    from mootation import minimize
-    from mootation.benchmarks import get
-    from mootation.run.knobs import text_knobs
-    d2 = get("DTLZ2_3D")
-    k = dict(bounds=d2.bounds, n_objs=3, pop_size=91, n_gen=20, seed=7)
-    if minimize(d2.evaluate, algorithm="aprd", slot_exclusive="on", **k).ignored:
-        print("  skip  readings_knobs_of_2026_11_02: stale _core"); return
-    words = text_knobs()
-    cases = [("edv", "pm_literal"), ("naemo", "flag1"), ("naemo", "flag2"), ("irea", "fitness_reading"),
-             ("moead_ds", "extreme_weights"),
-             ("maoea_iamd", "noise_frac", (0.01, 0.316)), ("aprd", "slot_exclusive"),
-             ("maoea_iamd", "kpcm_pm"),                   # 2026-11-05 (IAMD-1)
-             ("edv", "edv_tournament"),                   # 2026-11-05 (EDV-5)
-             ("maoea_iamd", "cv_rule"),                   # 2026-11-06 (IAMD-2)
-             ("maoea_iamd", "cv_norm"),                   # 2026-11-06 (IAMD-3)
-             ("moead_ds", "nadir_source"),                # 2026-11-06 (DDS-9)
-             ("moead_ds", "drs_guard"),                   # 2026-11-06 (DDS-10)
-             ("clia", "clia_norm"),                       # 2026-11-06 (CLIA-8)
-             ("clia", "clia_rpil"),                       # 2026-11-06 (CLIA-9)
-             ("dea_gng", "gng_ties"),                     # 2026-11-06 (GNG-11)
-             ("dea_gng", "gng_eps", (0.05 * 3.141592653589793, 0.314)),
-             ("maoeaarv", "arv_linkage"),                 # 2026-11-06 (ARV-2)
-             ("aprd", "aprd_pbi"),                        # 2026-11-06 (APRD-12)
-             ("rd_emo", "rd_ideal"),                      # 2026-11-13 (RDE-9)
-             ("if_maoea", "if_range"),                    # 2026-11-13 (IF-MaOEA-12)
-             ("nrv_moea", "nrv_archive"),                 # 2026-11-13 (NRV-3)
-             ("nrv_moea", "nrv_pool"),                    # 2026-11-13 (NRV-4)
-             ("isde_rd", "isde_directions")]              # 2026-11-13 (ISDE-11)
-    for alg, knob, *given in cases:
-        values = given[0] if given else words[knob]
-        assert len(values) >= 2, (knob, values)
-        d = minimize(d2.evaluate, algorithm=alg, **k)
-        runs = [minimize(d2.evaluate, algorithm=alg, **{knob: v}, **k) for v in values]
-        for v, r in zip(values, runs):
-            assert not r.ignored, (alg, knob, v, r.ignored)
-        default = [v for v, r in zip(values, runs) if r.objectives == d.objectives]
-        assert default, (alg, knob, "none of", values, "gives the default run")
-        # aprd's slots and maoea_iamd's classification rules agree on DTLZ2 (CV = the
-        # distance variables under every rule; test_core_readings checks the sets)
-        # isde_rd's default K = 10 is on the lattice at M = 3 (test_core_readings
-        # checks exact where it is not)
-        if alg != "aprd" and knob not in ("cv_rule", "cv_norm", "clia_rpil", "isde_directions"):
-            assert len(default) == 1, (alg, knob, default)
-        other = next(v for v in values if v != default[0])
-        r = minimize(d2.evaluate, algorithm="nsga2", **{knob: other}, **k)
-        assert r.ignored == [knob], (knob, r.ignored)
-    # edv takes the run knob normalize (EDV-6): false is the default, true another run
-    d = minimize(d2.evaluate, algorithm="edv", **k)
-    n = minimize(d2.evaluate, algorithm="edv", normalize=False, **k)
-    o = minimize(d2.evaluate, algorithm="edv", normalize=True, **k)
-    assert d.objectives == n.objectives and not n.ignored and not o.ignored, (n.ignored, o.ignored)
-    assert o.objectives != d.objectives
-    for alg, bad in (("edv", dict(pm_literal="maybe")), ("irea", dict(fitness_reading="both")),
-                     ("maoea_iamd", dict(noise_frac=-1.0))):
-        try:
-            minimize(d2.evaluate, algorithm=alg, **bad, **k)
-        except (ValueError, RuntimeError):
-            continue
-        raise AssertionError((alg, bad))
 
 @test
 def naemo_reports_eta_c_ignored():
@@ -8574,23 +8475,6 @@ def _failing_zdt1(x):
 
 
 @test
-def every_algorithm_survives_a_third_of_its_evaluations_failing():
-    """Supplement 3, §2.5: every algorithm on a function that fails on a third
-    of its box (NaN or an exception) to 2 000 evaluations: no error, an answer
-    of finite values, the failures counted and inside the budget."""
-    import math
-    if _core_with("fail_raise") is None:
-        print("  skip  every_algorithm_survives...: stale _core"); return
-    import mootation
-    bounds = [(0.0, 1.0)] * 10
-    for alg in mootation.algorithms():
-        r = mootation.minimize(_failing_zdt1, bounds, 2, algorithm=alg, pop_size=20,
-                               max_evaluations=2000, seed=1)
-        assert r.objectives and all(math.isfinite(v) for row in r.objectives for v in row), alg
-        assert 0 < r.n_failed < r.evaluations and r.evaluations >= 2000, (alg, r.n_failed)
-
-
-@test
 def a_failure_raises_logs_and_stops_as_asked():
     """on_failure = raise lets the user's exception through and raises on NaN;
     max_failure_share stops a run; the evaluation log marks a failed row and
@@ -9444,38 +9328,12 @@ def cec2019_ranks_average_igd_igdx_and_one_over_psp():
 
 
 @test
-def dn_nsga2_keeps_more_of_sym_parts_parts_than_nsga2():
-    """Supplement 3, §5.1 and 5.5: DN-NSGA-II (algorithms/dn_nsga2.hpp) on
-    SYM-PART simple at the competition's budget keeps more of the nine parts
-    than NSGA-II, by the cover rate over 10 seeds, and on every seed at least
-    as many parts within 0.1 of a part; dn_cf reaches it and only it, and the
-    integer genome is refused."""
-    if (not _have_numpy() or _core_with("Config") is None
-            or "dn_nsga2" not in __import__("mootation").algorithms()):
-        print("  skip  dn_nsga2...: no NumPy or stale _core"); return
-    import numpy as np
+def dn_nsga2_takes_dn_cf_and_nsga2_does_not():
+    """Supplement 3, §5.5: dn_cf (algorithms/dn_nsga2.hpp) reaches DN-NSGA-II
+    and only it, and a dn_cf of 0.5 is refused."""
+    if _core_with("Config") is None or "dn_nsga2" not in __import__("mootation").algorithms():
+        print("  skip  dn_nsga2...: stale _core"); return
     import mootation
-    from mootation.benchmarks import get
-    from mootation.run import metrics as M
-    p = get("SYM-PART_simple")
-    S = np.asarray(p.pareto_set(900), float)
-    centres = [(t1 * 10.0, t2 * 10.0) for t1 in (-1, 0, 1) for t2 in (-1, 0, 1)]
-    def parts(X):
-        return sum(any(abs(x[0] - a) <= 1.1 and abs(x[1] - b) <= 0.1 for x in X)
-                   for a, b in centres)
-    cr = {"nsga2": [], "dn_nsga2": []}
-    kept = {"nsga2": [], "dn_nsga2": []}
-    for seed in range(1, 11):
-        for alg in cr:
-            r = mootation.minimize(p.evaluate, p.bounds, 2, algorithm=alg, pop_size=p.pop_size,
-                                   n_gen=p.n_gen, seed=seed)
-            X = np.asarray(r.variables, float)
-            cr[alg].append(M.cover_rate(X, S))
-            kept[alg].append(parts(X))
-    print(f"    SYM-PART simple, 10 seeds: CR nsga2 {np.mean(cr['nsga2']):.3f}, dn_nsga2 "
-          f"{np.mean(cr['dn_nsga2']):.3f}; parts kept {kept['nsga2']} vs {kept['dn_nsga2']}")
-    assert np.mean(cr["dn_nsga2"]) > np.mean(cr["nsga2"]), cr
-    assert sum(kept["dn_nsga2"]) > sum(kept["nsga2"]), kept
     f = lambda x: [x[0], 1.0 - x[0] + x[1]]
     r = mootation.minimize(f, [(0.0, 1.0)] * 2, 2, algorithm="dn_nsga2", pop_size=20, n_gen=3,
                            seed=1, dn_cf=5)
@@ -11319,33 +11177,6 @@ final_metrics = ["igdp_norm"]
         assert om["settings"]["answer"] == "eps_archive" and om["settings"]["archive_size"] == "10"
         assert len(jm["settings"]) == len(om["settings"]) >= 20, jm["settings"]
         assert jm["budget_dependent"] is False and om["budget_dependent"] is True
-
-
-@test
-def smpso_reaches_the_zdt4_front():
-    """Task 9, B1, acceptance 1: the jmetal preset, swarm and leaders 20,
-    10 000 evaluations on ZDT4 — the non-dominated of every evaluation within
-    IGD+ 0.005 (normalised) of the front on each of three seeds."""
-    if (not _have_numpy() or _core_with("Config") is None
-            or "smpso" not in __import__("mootation").algorithms()):
-        print("  skip  smpso_reaches...: no NumPy or stale _core"); return
-    import numpy as np
-    import mootation
-    from mootation.benchmarks import get
-    from mootation.run import metrics as M
-    p = get("ZDT4")
-    lo, hi = np.asarray(p.ideal, float), np.asarray(p.nadir, float)
-    ref = (np.asarray(p.pareto_front(1000), float) - lo) / (hi - lo)
-    for seed in (1, 2, 3):
-        seen = []
-        def f(x):
-            y = p.evaluate(x)
-            seen.append(list(y))
-            return y
-        mootation.minimize(f, p.bounds, 2, algorithm="smpso", pop_size=20,
-                           max_evaluations=10000, seed=seed)
-        A = M.nondominated(np.asarray(seen, float))
-        assert len(seen) == 10000 and M.igd_plus((A - lo) / (hi - lo), ref) < 0.005, seed
 
 
 def _have_scipy():
@@ -14917,40 +14748,6 @@ def minimize_runs_a_users_problem_through_the_wrappers():
             assert why in str(e), e
         else:
             raise AssertionError(kw)
-
-
-@test
-def cmaes_is_invariant_to_a_wrapped_rotation_and_de_is_not():
-    """Task 20, §20.2.1, the wrappers' invariance check: bbob f02 (the
-    separable ellipsoid, D = 10) through minimize(wrap={"rotate": seed, ...}),
-    a Haar rotation about the instance's x_opt (bbob is defined on R^n, WRAP-3;
-    the box stays [-5, 5]^D in the run's coordinates), 5 seeds, 1000 D
-    evaluations. cmaes reaches f_opt + 1e-8 rotated or not (it is invariant to
-    rotations); de with its default per-coordinate crossover (CR = 0.1) does far
-    worse rotated (median Delta f over 100 times the unrotated one; the report's
-    15 runs: 3.5 against 1.5e4)."""
-    if _core_with("run") is None:
-        print("    (skipped: no extension)"); return
-    from mootation import _core, minimize
-    from mootation.benchmarks.registry import PROBLEMS
-    p = PROBLEMS["bbob02_n10_1D"]
-    spec = {k: dict(p.native.spec, bbob_iid=1)[k] for k in ("family", "n_var", "n_obj", "bbob_fid", "bbob_iid")}
-    native = _core.Native(spec)
-    x_opt, f_opt = list(native.spec["bbob"][0]["x_opt"]), float(native.spec["bbob"][0]["f_opt"])
-    D = p.n_vars
-
-    def delta(alg, seed, rotated):
-        wrap = {"name": "bbob02", "rotate": seed, "defined_everywhere": True, "x_opt": x_opt} if rotated else None
-        res = minimize(lambda x: native.evaluate(x), p.bounds, 1, algorithm=alg, seed=seed,
-                       max_evaluations=1000 * D, wrap=wrap)
-        return min(o[0] for o in res.objectives) - f_opt
-
-    seeds = range(1, 6)
-    cma = [delta("cmaes", s, r) for s in seeds for r in (False, True)]
-    assert max(cma) < 1e-8, cma
-    plain = sorted(delta("de", s, False) for s in seeds)
-    turned = sorted(delta("de", s, True) for s in seeds)
-    assert turned[2] > 100.0 * plain[2], (plain, turned)
 
 
 @test

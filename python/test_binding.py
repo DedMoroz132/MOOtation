@@ -11,8 +11,9 @@ Checks the three things that can silently rot:
   3. A knob the chosen algorithm does not have is REPORTED in result.ignored
      rather than silently dropped.
 
-Convergence quality is not asserted here — that is test_convergence's job on the
-C++ side, with far more generations than a smoke test can afford.
+Convergence quality is not asserted here: each algorithm is checked against its
+paper by the C++ tests named after it, and its default run bit for bit by
+tests/golden_fingerprints.txt.
 """
 
 from __future__ import annotations

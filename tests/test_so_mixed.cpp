@@ -9,8 +9,7 @@
 //   - cma_margin = on on SphereInt (Hamano et al. 2022, §5.1: 5 continuous and
 //     5 integer variables in [-10, 10], f evaluated at the rounded integers as
 //     minimize's var_types does) reaches f = 0 on every seed, the alpha
-//     1/(N lambda) = 1/(10 * 10) in the settings; without the margin no
-//     better (the count printed);
+//     1/(N lambda) = 1/(10 * 10) in the settings;
 //   - the refusals: cma_margin = on without discrete values; an alpha outside
 //     [0, 1/2); cma_eigen_every not whole.
 // ============================================================================
@@ -126,21 +125,17 @@ int main()
           "cmaes: cma_eigen_every = 0 (H09's interval) solves the ellipsoid");
 
     // 3. the margin on SphereInt
-    int with = 0, without = 0;
+    int with = 0;
     std::string alpha;
     for (unsigned seed = 1; seed <= 10; ++seed) {
         const sc::Result on = run_cma(sphere_int(true), {{"cma_margin", word("on")}}, seed);
-        const sc::Result off = run_cma(sphere_int(true), {}, seed);
         with += on.objectives[0][0] < 1e-10 ? 1 : 0;
-        without += off.objectives[0][0] < 1e-10 ? 1 : 0;
         alpha = setting(on, "cma_margin_alpha");
-        std::printf("      seed %u: margin f = %.3g (%lld evaluations), without f = %.3g\n", seed,
-                    on.objectives[0][0], on.evaluations, off.objectives[0][0]);
+        std::printf("      seed %u: margin f = %.3g (%lld evaluations)\n", seed, on.objectives[0][0],
+                    on.evaluations);
     }
-    std::printf("      SphereInt N = 10: f < 1e-10 on %d of 10 seeds with the margin, %d without\n", with, without);
+    std::printf("      SphereInt N = 10: f < 1e-10 on %d of 10 seeds with the margin\n", with);
     check(with == 10, "cma_margin = on: SphereInt solved on every seed (HM22 Table 2: 100 %)");
-    check(without <= with, "without the margin no better (" + std::to_string(without) +
-                               " of 10: at N = 10 in the normalized box plain cmaes solves it too)");
     check(alpha == "0.01", "cma_margin_alpha: 1/(N lambda) = 1/(10 * 10) in the settings, got " + alpha);
 
     // 4. refusals

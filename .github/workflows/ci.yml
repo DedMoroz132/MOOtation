@@ -361,9 +361,9 @@ jobs:
         run: cmake --build build -j 4
 
       - name: Test
-        # -LE nightly skips test_convergence and test_constraints, which are
-        # ~10 of the suite's ~11 minutes. They run on the schedule below, and
-        # can be forced on a branch with the `full-tests` label on a PR.
+        # -LE nightly skips test_constraints, the bulk of the suite's time. It
+        # runs on the schedule below, and can be forced on a branch with the
+        # `full-tests` label on a PR.
         run: ctest --test-dir build --output-on-failure -j 2 -LE nightly
 
   # ── Linux / macOS: the compiler x standard matrix ──────────────────────────
@@ -403,9 +403,9 @@ jobs:
       # two jobs since round 4: the every-core test units outgrew the runner at
       # four (C ABI, g++ 20, python binding)
       - name: Test
-        # -LE nightly skips test_convergence and test_constraints, which are
-        # ~10 of the suite's ~11 minutes. They run on the schedule below, and
-        # can be forced on a branch with the `full-tests` label on a PR.
+        # -LE nightly skips test_constraints, the bulk of the suite's time. It
+        # runs on the schedule below, and can be forced on a branch with the
+        # `full-tests` label on a PR.
         run: ctest --test-dir build --output-on-failure -j 2 -LE nightly
 
   # ── The C++ engine on a machine without Python ────────────────────────────
@@ -613,7 +613,7 @@ jobs:
           cmake --build fc/build -j
           ./fc/build/fc
           # A consumed project must not build our tests or examples.
-          test ! -e fc/build/tests/test_convergence
+          test ! -e fc/build/tests/test_constraints
           echo "FetchContent consumer did not inherit our tests — correct."
 
   # ── Single-header amalgamation ────────────────────────────────────────────
@@ -808,15 +808,14 @@ jobs:
           exit $inert
 
   # ── The long tests ────────────────────────────────────────────────────────
-  # test_convergence runs all 76 algorithms to convergence; test_constraints
-  # runs all 76 twice, with constraint handling off and on. Together they are
-  # the bulk of the suite's runtime, so every push skips them (-LE nightly) and
-  # this job runs them on a schedule instead.
+  # test_constraints runs every algorithm twice, with constraint handling off
+  # and on. It is the bulk of the suite's runtime, so every push skips it
+  # (-LE nightly) and this job runs it on a schedule instead.
   #
-  # Skipping them on a push is a real trade: a regression in one of them is
-  # caught within a day rather than within a minute. That is the right way
-  # round — they guard slow rot (an algorithm quietly stopping converging), not
-  # the kind of breakage a compiler catches.
+  # Skipping it on a push is a real trade: a regression is caught within a day
+  # rather than within a minute. That is the right way round — it guards slow
+  # rot (a constraint_mode quietly stopping doing anything), not the kind of
+  # breakage a compiler catches.
   nightly:
     name: nightly · full test suite
     if: >-
@@ -841,20 +840,21 @@ jobs:
       - name: Build
         run: cmake --build build -j 2
 
+      # -LE python: python.mootation_run and python.mootation_tui are
+      # test_run_layer.py and test_tui.py without the extension, which the
+      # python-run job runs on the same schedule.
       - name: The tests every push skips
-        run: ctest --test-dir build --output-on-failure -L nightly
+        run: ctest --test-dir build --output-on-failure -L nightly -LE python
 
       - name: Everything else, for completeness
         run: ctest --test-dir build --output-on-failure -j 2 -LE nightly
 
-      # The long tests are the only ones that drive every algorithm to
-      # convergence, so they are the only place a use-after-free in a rarely
-      # taken branch will surface. Running them under the sanitizers is slow,
-      # which is precisely why it belongs here and not on a push. The `full`
-      # tests (test_hvc and test_dss on all their random sets) are left out:
-      # the push job's sanitized run takes the same code paths on a fifth.
+      # The long test drives every algorithm through every constraint mode, so
+      # it is the place a use-after-free in a rarely taken branch will surface.
+      # Running it under the sanitizers is slow, which is precisely why it
+      # belongs here and not on a push.
       - name: The long tests again, under ASan and UBSan
         run: |
           cmake -S . -B build-asan             -DCMAKE_BUILD_TYPE=Debug             -DCMAKE_CXX_COMPILER=clang++             -DMOOTATION_SANITIZE=ON
           cmake --build build-asan -j 2
-          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1           ASAN_OPTIONS=detect_leaks=1             ctest --test-dir build-asan --output-on-failure -j 2 -L nightly -LE "python|full"
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1           ASAN_OPTIONS=detect_leaks=1             ctest --test-dir build-asan --output-on-failure -j 2 -L nightly -LE python

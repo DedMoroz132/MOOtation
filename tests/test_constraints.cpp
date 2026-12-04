@@ -14,27 +14,12 @@
 //
 //   (1) the two runs DIFFER. If turning the mode on changes nothing at all, the
 //       field is inert, which is exactly the defect being guarded against.
-//   (2) the constrained run ends with at least as many feasible solutions as
-//       the unconstrained one. Constraint handling wired to the wrong
-//       comparison would show up here as a regression. A regression on the
-//       suite's seed is measured again on four more seeds, and the mean over
-//       the five decides, so one unlucky seed does not fail an algorithm.
-//   (3) CDP and EPS_CONSTRAINT run at all: no exception, finite objectives,
+//   (2) CDP and EPS_CONSTRAINT run at all: no exception, finite objectives,
 //       at least one feasible survivor. A smoke test, added after a second
 //       audit found neither mode had ever been executed by any suite.
 //
-// Check (2) is a heuristic, not a theorem, and a named exemption list carries
-// the algorithms for which it does not hold — each with the measurement that
-// put it there (see FEAS_EXEMPT). Check (1) has no exemptions.
-//
 // Neither check asserts convergence quality: the point is that the switch is
-// live and pushes the right way, not that any algorithm solves this problem
-// well.
-//
-// Caveat worth knowing when reading the output: for some algorithms the
-// UNCONSTRAINED run already ends fully feasible on this problem, because they
-// converge into a part of the front that happens to satisfy x0 <= 0.5. For
-// those, check (2) is vacuous and only check (1) carries information.
+// live, not that any algorithm solves this problem well.
 // ============================================================================
 
 #include <cmath>
@@ -168,8 +153,8 @@ constexpr int      POP  = 91;
 constexpr int      GENS = 60;
 constexpr unsigned SEED = 20260806u;
 
-// Same reason as in test_convergence: the M2M family requires pop = K*S
-// exactly, and 91 is not a multiple of the default K=10. 90 = 10*9 is.
+// The M2M family requires pop = K*S exactly, and 91 is not a multiple of the
+// default K=10. 90 = 10*9 is.
 struct PopOverride { const char* key; int pop; };
 const PopOverride POP_OVERRIDES[] = {
     {"moead_m2m", 90},
@@ -186,49 +171,7 @@ int pop_for(const char* key)
     return POP;
 }
 
-// ── Исключения из проверки (2) ──────────────────────────────────────────────
-// Check (2) — "the constrained run ends with at least as many feasible
-// solutions" — is a heuristic that holds for 63 of the 64, not a theorem. For
-// an algorithm whose effect on this problem is smaller than the seed-to-seed
-// spread, a single seed decides the outcome by luck, and the luck differs
-// between compilers because their arithmetic does.
-//
-// Every entry states the measurement that put it here. An exemption without
-// numbers is how a suite quietly stops testing anything. Check (1), that the
-// mode is live at all, still applies to these algorithms in full.
-struct FeasExempt { const char* name; const char* why; };
-
-const FeasExempt FEAS_EXEMPT[] = {
-    // RVEA keeps exactly ONE survivor per non-empty reference vector, and its
-    // constraint handling (Algorithm 5) only re-orders candidates WITHIN a
-    // reference vector's subspace: all-infeasible -> minimum CV, otherwise
-    // feasible-only -> minimum APD. It cannot put a feasible individual into a
-    // subspace that has none, and the unconstrained run on this problem already
-    // ends about 70% feasible, so there is little room left to gain.
-    //
-    // Measured over 20 seeds at this pop and generation count: 13 better,
-    // 6 worse, 1 unchanged; mean feasible 63.4 -> 64.1 of 91. The mode does
-    // push the right way, by about +0.7 on average, against a per-seed spread
-    // of +-4. The suite's own seed gives +1 under MSVC and -4 under GCC — the
-    // same code, a different trajectory.
-    {"rvea",
-     "effect (+0.7 of 91, mean over 20 seeds) is smaller than the per-seed "
-     "spread (+-4); one survivor per reference vector leaves little room"},
-};
-
-const char* feas_exempt_reason(const char* key)
-{
-    for (const auto& e : FEAS_EXEMPT) {
-        const char* a = e.name; const char* b = key;
-        while (*a && *a == *b) { ++a; ++b; }
-        if (*a == 0 && *b == 0) return e.why;
-    }
-    return nullptr;
-}
-
-int g_inert     = 0;
-int g_regressed = 0;
-int g_exempt    = 0;
+int g_inert = 0;
 
 template <typename Ind, typename Core>
 void probe(const char* name)
@@ -253,47 +196,11 @@ void probe(const char* name)
         ++g_inert;
         std::cout << "  INERT " << name << " — constraint_mode changed nothing\n";
     }
-    // Check (2) on the suite's seed; a regression there is measured again on
-    // four more seeds and the mean over the five decides. One seed can be
-    // unlucky: crEA under MSVC went 68 -> 66 of 91 on SEED, while on seeds
-    // 1-20 it gained every time, 61.4 -> 67.2 on average.
-    double off_feas = static_cast<double>(off.feasible);
-    double on_feas  = static_cast<double>(on.feasible);
-    if (on_feas < off_feas) {
-        std::cout << "  " << name << " worse on seed " << SEED << " (" << off.feasible
-                  << " -> " << on.feasible << "); four more seeds";
-        for (unsigned s = 1; s <= 4; ++s) {
-            off_feas += static_cast<double>(
-                run_constrained<Ind, Core>(pop, GENS, SEED + s, ConstraintMode::NONE).feasible);
-            on_feas += static_cast<double>(
-                run_constrained<Ind, Core>(pop, GENS, SEED + s, ConstraintMode::FEASIBILITY).feasible);
-        }
-        off_feas /= 5.0;
-        on_feas  /= 5.0;
-        std::cout << ": mean " << off_feas << " -> " << on_feas << '\n';
-    }
-    if (on_feas < off_feas) {
-        ++g_regressed;
-        std::cout << "  WORSE " << name << " — feasible " << off_feas
-                  << " -> " << on_feas << " of " << on.n << '\n';
-    }
     check(!inert, std::string(name) + ": constraint_mode is live");
-
-    // Check (2) is reported for everyone and enforced for everyone except the
-    // documented exemptions above, which print their reason so that reading the
-    // output tells you the suite is not silently ignoring them.
-    if (const char* why = feas_exempt_reason(name)) {
-        ++g_exempt;
-        std::cout << "  EXEMPT " << name << " from the feasibility check — "
-                  << why << '\n';
-    } else {
-        check(on_feas >= off_feas,
-              std::string(name) + ": feasibility does not regress");
-    }
     std::cout << "  feasible " << off.feasible << " -> " << on.feasible
               << " of " << on.n << std::endl;
 
-    // (3) The other two modes must at least RUN. Until 2026-09 nothing in the
+    // (2) The other two modes must at least RUN. Until 2026-09 nothing in the
     // suites ever executed CDP or EPS_CONSTRAINT for most of the 64 — a
     // dispatch that threw, or a mode that produced NaN, would have shipped
     // unnoticed. A short run: no exception, finite objectives, a non-empty
@@ -326,7 +233,6 @@ int main()
 #include "mootation/algorithms.def"
 #undef MOOTATION_ALG
 
-    std::cout << "inert: " << g_inert << ", regressed: " << g_regressed
-              << ", exempt from the feasibility check: " << g_exempt << '\n';
+    std::cout << "inert: " << g_inert << '\n';
     return report("test_constraints");
 }

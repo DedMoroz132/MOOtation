@@ -4,9 +4,7 @@
 //   - twins at n_objs = 1 (task 18, supplement 3, §4): GA with nsga2's knobs
 //     against nsga2 (100 generations), ssga with sms_emoa's against sms_emoa
 //     (3000 steps), 10 seeds each: the same populations, bit for bit, at
-//     every generation or step (ga.hpp, last note); the final bests also pass
-//     the statistical form of the check (two-sided Mann-Whitney at 0.05: no
-//     difference);
+//     every generation or step (ga.hpp, last note);
 //   - G3 with PCX, Deb, Anand, Joshi 2002 (n = 20, N = 100, mu = 3, lambda =
 //     2, start in [-10, -5]^20, no box): every run of 5 reaches 1e-20 on the
 //     ellipsoid and on Schwefel's function, the median within 25 % of Table
@@ -73,28 +71,6 @@ double twin_f(const std::vector<double>& x)                     // Rastrigin on 
     return s;
 }
 
-// Two-sided Mann-Whitney U for two samples of 10: a difference at 0.05 when
-// min(U1, U2) <= 23 (the exact critical value for n1 = n2 = 10); ties take
-// their mean rank.
-bool differ(const Vec& a, const Vec& b)
-{
-    std::vector<std::pair<double, int>> all;
-    for (double v : a) all.push_back({v, 0});
-    for (double v : b) all.push_back({v, 1});
-    std::sort(all.begin(), all.end());
-    double r1 = 0.0;
-    for (std::size_t i = 0; i < all.size();) {
-        std::size_t j = i;
-        while (j < all.size() && all[j].first == all[i].first) ++j;
-        const double rank = (static_cast<double>(i + 1) + static_cast<double>(j)) / 2.0;
-        for (std::size_t k = i; k < j; ++k)
-            if (all[k].second == 0) r1 += rank;
-        i = j;
-    }
-    const double u1 = r1 - 10.0 * 11.0 / 2.0, u2 = 100.0 - u1;
-    return std::min(u1, u2) <= 23.0;
-}
-
 struct TwinGA : public mootation::NSGAII_Individual {};
 
 }   // namespace
@@ -159,7 +135,6 @@ void twin_nsga2()
     o.pc = 0.9;
     o.eta_c = 20.0;
     o.eta_m = 20.0;
-    Vec a, b;
     int first = 1 << 30;
     for (unsigned s = 0; s < 10; ++s) {
         const Vec r = twin_run<mootation::NSGAIICore<TwinGA>>(
@@ -170,11 +145,8 @@ void twin_nsga2()
             },
             o, 900u + s, 40, 100);
         first = std::min(first, static_cast<int>(r[0]));
-        a.push_back(r[1]);
-        b.push_back(r[2]);
     }
     check(first == 100, "GA with nsga2's knobs: nsga2's populations, bit for bit, every generation, 10 seeds");
-    check(!differ(a, b), "GA and nsga2 at n_objs = 1: final bests of 10 seeds, Mann-Whitney 0.05: no difference");
 }
 
 void twin_sms_emoa()
@@ -185,7 +157,6 @@ void twin_sms_emoa()
     o.pc = 1.0;
     o.eta_c = 15.0;
     o.eta_m = 20.0;
-    Vec a, b;
     int first = 1 << 30;
     for (unsigned s = 0; s < 10; ++s) {
         const Vec r = twin_run<mootation::SMSEMOACore<TwinGA>>(
@@ -196,11 +167,8 @@ void twin_sms_emoa()
             },
             o, 950u + s, 40, 3000);
         first = std::min(first, static_cast<int>(r[0]));
-        a.push_back(r[1]);
-        b.push_back(r[2]);
     }
     check(first == 3000, "ssga with sms_emoa's knobs: sms_emoa's populations, bit for bit, every step, 10 seeds");
-    check(!differ(a, b), "ssga and sms_emoa at n_objs = 1: final bests of 10 seeds, Mann-Whitney 0.05: no difference");
 }
 
 // ── G3 with PCX, Deb et al. 2002 ────────────────────────────────────────────

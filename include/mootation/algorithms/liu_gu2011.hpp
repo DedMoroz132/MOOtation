@@ -143,10 +143,8 @@
 //   distance, as the paper prescribes) exerts little convergence pressure
 //   among mutually non-dominated members.
 //
-//   Consequence for the convergence suite: this algorithm is run at the
-//   paper's budget (3000 generations) rather than the suite's default 200,
-//   and passes the ordinary thresholds there without any relaxation. The
-//   known_issue marker is gone. See tests/test_convergence.cpp.
+//   Consequence: a run of this algorithm on DTLZ2 is to be judged at the
+//   paper's budget (3000 generations), not at a short one such as 200.
 //
 //   Not established and not claimed: performance on the paper's own UF1-UF10
 //   instances against Table I. DTLZ2 appears nowhere in liu2011.

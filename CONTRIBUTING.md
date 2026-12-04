@@ -109,7 +109,12 @@ Rules for that block:
 Register your algorithm in `include/mootation/algorithms.def`; every test that
 iterates over all algorithms picks it up from there. The bar is:
 
-- it converges on DTLZ2 (M = 3) within the thresholds `test_convergence` already uses;
+- its default run has a line in `tests/golden_fingerprints.txt`
+  (`python tools/compat_check.py --write-golden`), so a later change that
+  alters it is seen;
+- where its paper gives numbers (a worked example, a table, a figure's
+  values), a test named after it checks them, and its row in
+  `docs/verification.md` says what was compared;
 - it runs clean under ASan and UBSan;
 - it does not throw for a population size that is not a Das–Dennis lattice
   count, or it documents that restriction in the header and fails with a clear

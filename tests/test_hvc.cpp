@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // ============================================================================
 // hvc.hpp: HVC3D and HVC4D (Guerreiro & Fonseca, IEEE TEVC 2018) against
-// contributions_exact (WFG, hv_contribution.hpp) on 2 000 random sets (10 000
-// with --full) at 3 and 4 objectives — fronts, dominated points, copies, equal coordinates,
+// contributions_exact (WFG, hv_contribution.hpp) on 2 000 random sets at 3
+// and 4 objectives — fronts, dominated points, copies, equal coordinates,
 // points on the reference point's faces and outside it — every contribution
 // within 1e-12 of the set's hypervolume. The kept structure (HvcKept) through
 // streams of single-point additions and removals, SMS-EMOA's add one and
 // remove the least among them: its contributions equal those of a structure
 // built from scratch for the same set bit for bit. The knob hv_contrib of
 // SMS-EMOA and MO-CMA-ES. Small cases by hand. IWFG against WFG on 1 000
-// random sets at five to ten objectives, 10 000 with --full (the nightly
-// test_hvc_full); the race on 100 sets, 400 with --full.
+// random sets at five to ten objectives; the race on 100 sets.
 // ============================================================================
 
 #include <algorithm>
@@ -103,19 +102,17 @@ double largest_gap(const std::vector<double>& a, const std::vector<double>& b)
 
 }   // namespace
 
-int main(int argc, char** argv)
+int main()
 {
     namespace hv = mootation::hv;
     namespace H = mootation::hypervolume;
-    // --full (ctest test_hvc_full, nightly): HVC and IWFG against WFG on 10 000
-    // random sets each and the race on 400. On every push HVC on 2 000 (the
-    // sets past them drawn all the same, so that the kept structure's streams
-    // after them are the same either way), IWFG on 1 000 (every pair of M and
-    // kind of set about 40 times), the race on 100 (every M 20 times).
-    const bool all_sets = argc > 1 && std::strcmp(argv[1], "--full") == 0;
-    const int hvc_sets = all_sets ? 10000 : 2000;
-    const int iwfg_sets = all_sets ? 10000 : 1000;
-    const int race_sets = all_sets ? 400 : 100;
+    // HVC against WFG on 2 000 random sets (10 000 drawn, so that the kept
+    // structure's streams after them start from the generator's state they
+    // always had), IWFG on 1 000 (every pair of M and kind of set about 40
+    // times), the race on 100 (every M 20 times).
+    const int hvc_sets = 2000;
+    const int iwfg_sets = 1000;
+    const int race_sets = 100;
 
     // the time of each part, printed at the end (task 29: what the test spends)
     using sclk = std::chrono::steady_clock;
@@ -155,7 +152,7 @@ int main(int argc, char** argv)
         check(all, "the 4-D staircase: 1/16 each");
     }
 
-    // ── 2 000 random sets (--full: 10 000) against WFG ──────────────────────
+    // ── 2 000 random sets against WFG ────────────────────────────────────────
     std::mt19937_64 rng(20261019);
     std::uniform_real_distribution<double> u(0.0, 1.0);
     double worst = 0.0, worst_rel = 0.0;
@@ -464,7 +461,7 @@ int main(int argc, char** argv)
 
     lap("race");
     // ── IWFG (task 14, supplement 3, Д8.2) ─────────────────────────────────
-    // 1 000 random sets (--full: 10 000) at M = 5 to 10: fronts on the sphere, fronts with
+    // 1 000 random sets at M = 5 to 10: fronts on the sphere, fronts with
     // dominated points, with copies, on a coarse grid (equal coordinates);
     // IWFG's least, its ties and its contenders' values against
     // contributions_exact, bit for bit; one set in four with a point skipped

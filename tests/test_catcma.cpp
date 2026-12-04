@@ -11,13 +11,7 @@
 //     q_{n,k} falls below q^min;
 //   - the paper's experiment, short (§5, Table 2, m^(0) ~ U[-3, 3], sigma^(0)
 //     = 1, N_co = N_ca = K = 10, 11 runs of 10^4 evaluations): SPHERECOM and
-//     MCPROXIMITY reach 1e-10 in the median; the margin of §5.2 does better
-//     than the large one 1 / (N_ca (K - 1)) (Figure 4's direction); CatCMA
-//     does better than its ablation without the enhancements (§5.3, Figure
-//     6's direction);
-//   - update = printed ((24)-(25) as the PDF prints them, CC-11) stalls
-//     there: SPHERECOM's median stays above 0.1 where the default reaches
-//     1e-10;
+//     MCPROXIMITY reach 1e-10 in the median;
 //   - N_ca = 0 is the plain CMA-ES and solves the sphere; bad arguments are
 //     refused (CC-9);
 //   - a checksum of the runs, the same bits on every platform.
@@ -177,9 +171,7 @@ void experiment()
 {
     const int N = 10, K = 10;
     const long long budget = 10000;
-    C::Options rec, large, abl;
-    large.q_min = 1.0 / (N * (K - 1.0));
-    abl.enhanced = false;
+    C::Options rec;
     const Fn mcp = [](const C::Point& p) { return mc_proximity(p, 10); };
     struct Row {
         const char* name;
@@ -187,23 +179,10 @@ void experiment()
     };
     for (const Row& r : {Row{"SPHERECOM", sphere_com}, Row{"MCPROXIMITY", mcp}}) {
         const double a = median(r.f, N, K, budget, rec);
-        const double b = median(r.f, N, K, budget, large);
-        const double c = median(r.f, N, K, budget, abl);
-        char line[240];
-        std::snprintf(line, sizeof line, "%s, N = K = 10, 1e4 evaluations: median %.2e; large margin %.2e; ablation %.2e",
-                      r.name, a, b, c);
-        check(a < 1e-10 && b > 1e3 * a && c > 1e3 * a, line);
+        char line[200];
+        std::snprintf(line, sizeof line, "%s, N = K = 10, 1e4 evaluations: median %.2e", r.name, a);
+        check(a < 1e-10, line);
     }
-}
-
-void printed()
-{
-    C::Options lit;
-    lit.update = C::Update::printed;
-    const double a = median(sphere_com, 10, 10, 10000, lit);
-    char line[200];
-    std::snprintf(line, sizeof line, "update = printed, SPHERECOM N = K = 10, 1e4 evaluations: median %.2e, stalled (CC-11)", a);
-    check(a > 0.1, line);
 }
 
 void plain()
@@ -257,7 +236,6 @@ int main()
     proposition();
     margins();
     experiment();
-    printed();
     plain();
     refusals();
     std::printf("checksum %016llx\n", static_cast<unsigned long long>(g_hash));

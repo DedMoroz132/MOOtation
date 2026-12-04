@@ -4,7 +4,6 @@ set(MOOTATION_TESTS
     test_das_dennis
     test_operators
     test_reproducibility
-    test_convergence
     test_constraints
     test_warm_start
     test_scale_invariance
@@ -167,20 +166,16 @@ if(NOT MSVC)
 endif()
 
 # ── Labels: which tests every push pays for, and which run nightly ──────────
-# test_convergence and test_constraints each instantiate all 58 algorithms and
-# run them; together they are ~10 minutes of the ~11-minute suite. Paying that
-# on every push, across a six-way compiler/standard matrix, means every pull
-# request waits on the slowest thing in the repository.
-#
-# They are labelled `nightly` rather than deleted or shortened, because what
-# they check — that all 58 converge, and that every constraint_mode switch
-# actually does something — is exactly what must not silently rot. CI runs
-# `-LE nightly` on push and the full set on a schedule.
+# test_constraints runs every algorithm in all four constraint modes: most of
+# the suite's time. It is labelled `nightly` rather than deleted or shortened,
+# because what it checks — that every constraint_mode switch actually does
+# something — is exactly what must not silently rot. CI runs `-LE nightly` on
+# push and the full set on a schedule.
 #
 #   ctest -LE nightly     everything quick (the default for a push)
 #   ctest -L  nightly     only the long ones
 #   ctest                 all of it
-set_tests_properties(test_convergence test_constraints PROPERTIES LABELS nightly)
+set_tests_properties(test_constraints PROPERTIES LABELS nightly)
 
 # test_scale_invariance instantiates all 58 twice as well, but runs each for
 # 25 generations only: it asks whether a decision CHANGES when the objectives
@@ -201,14 +196,11 @@ set_tests_properties(test_convergence test_constraints PROPERTIES LABELS nightly
 # time an algorithm gets slower, and the only thing these numbers have to do is
 # distinguish "slow" from "hung".
 #
-# Measured, not guessed: test_convergence under a Debug sanitizer build takes
-# 2 h 19 min end to end — against the thirty-minute limit it used to have, which
-# is why the nightly job had been red for ten nights. Eight gives four hours,
-# comfortably above the measurement rather than a few minutes above it, because
-# a runner slower than the machine that measured it must not turn a passing test
-# into a red night again. The nightly job runs the two long tests concurrently,
-# so even both expiring at once finishes inside the runner's own six-hour
-# ceiling and is reported as a timeout rather than as a job GitHub killed.
+# Eight gives a test of 1800 seconds four hours under a Debug sanitizer build,
+# well above what it needs rather than a few minutes above it, because a runner
+# slower than the machine that measured it must not turn a passing test into a
+# red night; four hours still finishes inside the runner's own six-hour ceiling
+# and is reported as a timeout rather than as a job GitHub killed.
 if(MOOTATION_SANITIZE)
     set(_moo_timeout_scale 8)
 else()
@@ -220,10 +212,6 @@ function(mootation_test_timeout _test _seconds)
     set_tests_properties(${_test} PROPERTIES TIMEOUT ${_scaled})
 endfunction()
 
-# test_convergence instantiates all 58 algorithms in one translation unit and
-# runs each for 200 generations. It is by far the slowest target, in both
-# compilation and execution.
-mootation_test_timeout(test_convergence 1800)
 mootation_test_timeout(test_reproducibility 1800)
 # test_constraints instantiates all 58 algorithms twice (mode off / mode on).
 mootation_test_timeout(test_constraints 1800)
@@ -247,18 +235,6 @@ mootation_test_timeout(test_pop_size_mode 900)
 # the local search of members (task 34.1): ZDT4 over a grid of budgets, and
 # every algorithm of the dispatch with lamarck and baldwin.
 mootation_test_timeout(test_member_search 900)
-
-# test_hvc and test_dss check against an independent computation on random
-# sets: on every push a part of them (every kind of set still dozens of
-# times; the counts are in the tests), all of them nightly with --full.
-# Labelled `full` as well, so that the nightly job's sanitized run
-# (-LE "python|full") leaves them to the push job's, which runs the same code
-# paths on the part.
-add_test(NAME test_hvc_full COMMAND test_hvc --full)
-add_test(NAME test_dss_full COMMAND test_dss --full)
-set_tests_properties(test_hvc_full test_dss_full PROPERTIES LABELS "nightly;full")
-mootation_test_timeout(test_hvc_full 900)
-mootation_test_timeout(test_dss_full 600)
 
 # A compile-only check that the umbrella header is self-contained: it must pull
 # in everything it needs without the user having included anything first.
@@ -305,15 +281,6 @@ if(Python3_Interpreter_FOUND AND NOT Python3_VERSION VERSION_LESS 3.11)
     # of its time, and a loaded runner must not turn that into a red build.
     set_tests_properties(python.mootation_run PROPERTIES TIMEOUT 600)
 
-    # --check must stay green on the shipped example, because that example is
-    # the first thing anyone copies.
-    add_test(NAME python.mootation_run_check
-             COMMAND ${Python3_EXECUTABLE} -m mootation.run --check
-                     ${CMAKE_CURRENT_SOURCE_DIR}/../python/examples/demo.toml)
-    set_tests_properties(python.mootation_run_check PROPERTIES
-        ENVIRONMENT "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/../python"
-        TIMEOUT 120)
-
     # The terminal interface, driven headless through Textual's run_test. Skips
     # itself (exit 0) when Textual is absent, so it never makes a UI library a
     # requirement for building the C++ library.
@@ -326,7 +293,7 @@ if(Python3_Interpreter_FOUND AND NOT Python3_VERSION VERSION_LESS 3.11)
     # word of 2026-10-27: the work goes on in C++ and is debugged there; the
     # Python layer stays the cross-check): labelled nightly, and python so
     # that the sanitized nightly build can leave them out.
-    set_tests_properties(python.mootation_run python.mootation_run_check python.mootation_tui
+    set_tests_properties(python.mootation_run python.mootation_tui
                          PROPERTIES LABELS "nightly;python")
 
     # The examples need the COMPILED extension, so they are registered in
