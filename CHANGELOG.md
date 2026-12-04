@@ -10,6 +10,64 @@ always listed under **Changed** or **Removed**.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-05
+
+### Summary
+
+What is new since 0.1.0, in short; the entries after this summary give every
+change in detail, newest first.
+
+- 76 multi- and many-objective algorithms (60 in 0.1.0). New: GDE3,
+  SMS-EMOA, MO-CMA-ES, R2-EMOA, NSGA-II/SDR, DN-NSGA-II, RVEA*, BC with SPX
+  and with REX, PAES, the estimation of distribution RM-MEDA, the constrained
+  two-archive and two-population CCMO and C-TAEA, the direct search methods
+  DMS, DMulti-MADS and MultiGLODS, the particle swarm SMPSO and the
+  multi-objective simulated annealing MOSA. Removed: `srv_moead` and
+  `ibea_eplus_clean`, which were not transcriptions of one paper.
+- In Python, scalarization with a local solver (ε-constraint, Chebyshev, NBI,
+  NNC, Pascoletti–Serafini), MOSQP and BoostDMS.
+- One objective (`include/mootation/scalar`): local solvers (SLSQP,
+  Nelder–Mead, CMA-ES, L-BFGS-B, Levenberg–Marquardt, ensemble Kalman
+  inversion), population methods with their papers' defaults, and strategies
+  over local minima (multistart, MLSL, IPOP and BIPOP restarts, basin hopping,
+  iterated local search, TikTak and more), resumable runs, portfolios and
+  ensembles of runs; single-objective measures and campaigns.
+- Variation: switchable crossovers (uniform, BLX-α, SPX, REX, UNDX, PCX, DE)
+  and mutations, bound repair, an operator portfolio; the local search of the
+  population's members (`local_search = lamarck | baldwin`) with the user's
+  hook in every multi-objective algorithm; `pop_size_mode`. Every one of these
+  is off by default.
+- Problems and variables: 1357 benchmark problems (216 in 0.1.0), among them
+  ZCAT, bbob-biobj and its mixed-integer copy, the constrained C-DTLZ, MW,
+  DAS-CMOP, LIR-CMOP and DOC, rotated and shifted copies, noisy and failing
+  copies, the real-world RE, CRE and RWMOP's RCM, the multimodal SYM-PART,
+  Omni-test and MMF, bit strings, and at one objective bbob, MGH's least
+  squares and NIST StRD; integer and categorical variables beside real ones,
+  equality constraints, failed evaluations.
+- The C++ campaign engine: the `mootation` executable runs campaigns, builds
+  the cache of reference fronts and keeps the result store without Python,
+  reading `data/registry.json`; the C++ suite of problems, TOML and JSON
+  readers, the exact hypervolume and the run's measures in C++.
+- Campaigns: budget ladders, the run archive and a second answer, decision-
+  space and constrained indicators, the analysis and report layer, campaigns
+  across machines (`--shard`), workers by free memory; families of problems
+  with a bank of solutions and assembly from parts (`campaign/family.hpp`,
+  `campaign/components.hpp`).
+- Reproducibility: a run at a given seed is the same on Windows, Linux and
+  macOS — the library's own distributions (`random.hpp`) and elementary
+  functions (`detmath.hpp`), no contraction into fused multiply-adds,
+  `tests/golden_fingerprints.txt` and `mootation.selftest()`.
+  `trajectory_version` in a run's `meta.json`, and `method_version` in the
+  settings of a single-objective or scalarization run, say which version of
+  the methods produced it.
+- **Changed results**: runs at the defaults are not those of 0.1.0 (the
+  trajectories changed once for the reproducibility above, and the fixes
+  below change some algorithms' runs); runs made with 0.1.0 are not
+  reproduced by this release.
+- The entries at the end of this section, from the **Changed** block whose
+  first entry labels the long tests `nightly`, were listed under Unreleased
+  at the v0.1.0 tag: those changes are already in 0.1.0's code.
+
 ### Added (task 34.3)
 - The local search of members (`member_search.hpp`, off by default): `ls_pick = weighted`, Ishibuchi, Yoshida and Murata's selection of initial solutions (a random weight vector, a tournament with replacement on the weighted sum), its weights handed to a hook that takes them (`LocalSearchWeighted`, `run_weighted`, `Session::local_weights`, `moo_ask_local_weights`, a four-argument hook in `minimize`); `ls_accept = dominates | nondominated`, the second taking any point the member does not dominate. With the defaults every run is as before.
 
@@ -4323,5 +4381,6 @@ always listed under **Changed** or **Removed**.
 - CI across g++ and clang, C++17 and C++20, with an AddressSanitizer and
   UndefinedBehaviorSanitizer job.
 
-[Unreleased]: https://github.com/DedMoroz132/MOOtation/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/DedMoroz132/MOOtation/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/DedMoroz132/MOOtation/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DedMoroz132/MOOtation/releases/tag/v0.1.0

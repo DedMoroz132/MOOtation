@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which code produced a result: the source revision, and the binary's.
 
-`mootation.__version__` stays 0.1.0 across every commit, so on its own it cannot
-tell a run made before a fix from one made after it. Every campaign result
-therefore records two revisions:
+`mootation.__version__` stays the same across every commit between releases, so
+on its own it cannot tell a run made before a fix from one made after it. Every
+campaign result therefore records two revisions:
 
   * the SOURCE — `git rev-parse HEAD` of the checkout this package was imported
     from, and whether tracked files differ from it. A pip-installed package has

@@ -14,7 +14,7 @@
 // ============================================================================
 
 #define MOOTATION_VERSION_MAJOR 0
-#define MOOTATION_VERSION_MINOR 1
+#define MOOTATION_VERSION_MINOR 2
 #define MOOTATION_VERSION_PATCH 0
 
 #define MOOTATION_VERSION_NUM(major, minor, patch) \
@@ -34,7 +34,7 @@
 
 namespace mootation {
 
-// Compile-time version string, e.g. "0.1.0".
+// Compile-time version string, e.g. "0.2.0".
 inline constexpr const char* version() noexcept
 {
     return MOOTATION_VERSION_STRING;

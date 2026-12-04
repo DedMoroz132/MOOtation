@@ -56,9 +56,9 @@ target_link_libraries(mootation_python PRIVATE MOOtation::MOOtation)
 
 # The source revision the extension is built from, as _core.__git_commit__ and
 # _core.__git_dirty__. Campaign results record it: a version string that stays
-# 0.1.0 across every commit cannot tell two runs apart, and an installed
-# package has no .git to ask at run time. Regenerated on every build, see
-# git_stamp.cmake.
+# the same across every commit between releases cannot tell two runs apart, and
+# an installed package has no .git to ask at run time. Regenerated on every
+# build, see git_stamp.cmake.
 find_package(Git QUIET)
 set(_MOOTATION_STAMP_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
 add_custom_target(mootation_git_stamp

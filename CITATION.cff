@@ -2,21 +2,24 @@ cff-version: 1.2.0
 message: "If you use MOOtation in academic work, please cite it as below."
 title: "MOOtation: a header-only C++17 library of multi- and many-objective evolutionary algorithms"
 abstract: >-
-  MOOtation is a dependency-free, header-only C++17 library of 64 multi- and
-  many-objective optimization algorithms — Pareto-dominance, decomposition,
-  indicator-based, reference-vector, clustering-based, archive-based and
-  direct search and simulated annealing —
-  implemented from their primary publications. Every source file records the
-  paper it follows, the paper's default parameters with the section they come
-  from, and an explicit list of any deviations or resolved ambiguities.
+  MOOtation is a dependency-free, header-only C++17 library of 76 multi- and
+  many-objective optimization algorithms (71 evolutionary, one particle swarm,
+  three direct search, one simulated annealing) in twelve families —
+  Pareto-dominance, NSGA-III-style reference points, the MOEA/D family,
+  indicator-based, reference-vector, clustering-based, archive-based,
+  two-archive constrained, direct search, particle swarm, estimation of
+  distribution and simulated annealing — implemented from their primary
+  publications. Every source file records the paper it follows, the paper's
+  default parameters with the section they come from, and an explicit list of
+  any deviations or resolved ambiguities.
 type: software
 authors:
   - given-names: "Andrey"
     family-names: "Karavan"
     alias: "DedMoroz132"
     orcid: "https://orcid.org/0009-0001-7639-2384"
-version: "0.1.0"
-date-released: "2026-08-06"
+version: "0.2.0"
+date-released: "2026-12-05"
 license: Apache-2.0
 # The CONCEPT doi, which always resolves to the newest release. The
 # version-specific one is listed below for anyone who needs the exact code.
