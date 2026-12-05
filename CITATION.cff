@@ -31,6 +31,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.21864325"
     description: "Version 0.1.0"
+  - type: doi
+    value: "10.5281/zenodo.24860238"
+    description: "Version 0.2.0"
 repository-code: "https://github.com/DedMoroz132/MOOtation"
 url: "https://github.com/DedMoroz132/MOOtation"
 keywords:
